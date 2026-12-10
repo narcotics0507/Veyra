@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "package": {
+    "identity": "yams",
+    "repository": "https://github.com/jpsim/Yams.git",
+    "version": "6.3.0",
+    "revision": "a2bfbce1e81b25c497111762e8082d1062c9cee0",
+    "license": "MIT",
+    "licensePath": "LicenseTexts/Yams",
+    "licenseSHA256": "0354b0ea403d2e78059c5ae0510a2cfae9f8eb306fcef094ac9fff5b47e20bed",
+    "licenseSource": "https://github.com/jpsim/Yams/blob/a2bfbce1e81b25c497111762e8082d1062c9cee0/LICENSE"
+  },
+  "vendoredComponent": {
+    "name": "libyaml",
+    "pathInYams": "Sources/CYaml",
+    "license": "MIT",
+    "licensePath": "LicenseTexts/libyaml",
+    "licenseSHA256": "c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29",
+    "licenseSource": "https://raw.githubusercontent.com/yaml/libyaml/51843fe48257c6b7b6e70cdec1db634f64a40818/License",
+    "copyright": [
+      "Copyright (c) 2017-2020 Ingy döt Net",
+      "Copyright (c) 2006-2016 Kirill Simonov"
+    ],
+    "observations": [
+      "The pinned Yams checkout's root LICENSE contains JP Simard's MIT notice. No separate libyaml license text was found in its tracked CYaml files; yaml.h identifies the public interface as libyaml.",
+      "Yams commit 409e565756cfdf50642a59c8f4290a6961fe7f1d records a libyaml update comparing 53f5b86...acd6f6f.",
+      "Yams commit c7a3398466895c46c875966fc9da6ad11619bce6 records a nesting-limit security fix from libyaml 51843fe and changes 588eabf and 840b65c.",
+      "The separate upstream libyaml license was retrieved at the full 51843fe48257c6b7b6e70cdec1db634f64a40818 revision; its bytes were compared by SHA-256. This does not label the entire vendored CYaml tree as an unmodified libyaml release."
+    ]
+  },
+  "distribution": {
+    "sourceArchive": "Generated during DMG packaging from only tracked, regular files in the exact pinned local Yams checkout; each working-tree byte is checked against its Git blob identity. No .git, build cache, untracked files or user files are included. Archive SHA-256 and file hashes are recorded alongside the archive.",
+    "scope": "Observed provenance and retained notices for a local preview; not an upstream signature, reproducible-build guarantee or legal-compliance certification."
+  }
+}

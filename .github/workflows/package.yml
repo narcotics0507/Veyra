@@ -1,0 +1,123 @@
+name: Package Veyra
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veyra-package-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify build version
+        id: version
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" == arm64 ]]
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$REF_TYPE" == tag && "$REF_NAME" != "v$version" ]]; then
+            printf 'Tag %s must match the app version v%s.\n' "$REF_NAME" "$version" >&2
+            exit 1
+          fi
+          printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Build and verify the installer
+        shell: bash
+        env:
+          VEYRA_UPDATE_PUBLIC_KEY: ${{ vars.VEYRA_UPDATE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$VEYRA_UPDATE_PUBLIC_KEY" ]]; then
+            export VEYRA_GITHUB_REPOSITORY="$GITHUB_REPOSITORY"
+          elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            printf 'The release update public key has not been configured.\n' >&2
+            exit 1
+          fi
+          swift package resolve --force-resolved-versions
+          bash Scripts/build-app.sh release --fetch-engines
+          .build/Veyra.app/Contents/MacOS/Veyra --product-checks
+          /usr/bin/codesign --verify --deep --strict .build/Veyra.app
+      - name: Collect the installer and corresponding sources
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(.build/app-package.*/Veyra.pkg)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]]
+          mkdir -p "$RUNNER_TEMP/veyra-artifacts"
+          install -m 644 "${packages[0]}" "$RUNNER_TEMP/veyra-artifacts/Veyra-$VERSION.pkg"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 -I Scripts/package_dmg.py --root "$PWD" --prepare-release-sources "$RUNNER_TEMP/veyra-source-materials"
+            tar -czf "$RUNNER_TEMP/veyra-artifacts/Veyra-$VERSION-source-materials.tar.gz"               -C "$RUNNER_TEMP" veyra-source-materials
+          fi
+      - name: Sign the update manifest
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          VEYRA_UPDATE_PRIVATE_KEY: ${{ secrets.VEYRA_UPDATE_PRIVATE_KEY }}
+          VEYRA_UPDATE_PUBLIC_KEY: ${{ vars.VEYRA_UPDATE_PUBLIC_KEY }}
+          VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "$VEYRA_UPDATE_PRIVATE_KEY" && -n "$VEYRA_UPDATE_PUBLIC_KEY" ]]
+          manifest_dir=$(mktemp -d "$RUNNER_TEMP/veyra-manifest.XXXXXXXX")
+          swift Scripts/sign-release.swift "$VERSION" "$RUNNER_TEMP/veyra-artifacts/Veyra-$VERSION.pkg" "$manifest_dir"
+          install -m 644 "$manifest_dir/veyra-update.json" "$RUNNER_TEMP/veyra-artifacts/veyra-update.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: veyra-arm64
+          path: ${{ runner.temp }}/veyra-artifacts/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: veyra-arm64
+          path: release
+      - name: Publish on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" == "v$VERSION" ]]
+          cat > release-notes.md <<'NOTES'
+          Apple Silicon · macOS 14 或更新版本
+
+          下载 `Veyra-版本.pkg` 安装。此测试版使用本地代码签名，尚未经过 Apple 公证。
+          应用内更新通过 `veyra-update.json` 验证安装包。发行附件另附对应源码和第三方许可材料。
+          NOTES
+          gh release create "$TAG" \
+            "release/Veyra-$VERSION.pkg" \
+            "release/veyra-update.json" \
+            "release/Veyra-$VERSION-source-materials.tar.gz" \
+            --verify-tag --title "Veyra $VERSION" --notes-file release-notes.md

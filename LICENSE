@@ -1,0 +1,35 @@
+SPDX-License-Identifier: GPL-3.0-only
+
+Copyright (C) 2026 NetworkClient contributors
+
+Veyra is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 3 as published
+by the Free Software Foundation.
+
+Veyra is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+The complete license is included at LicenseTexts/GPL-3.0/COPYING.
+It is also available at https://www.gnu.org/licenses/gpl-3.0.html.
+
+This is the default license for the Veyra application and its GPL service.
+It does not replace explicitly identified component or third-party licenses.
+The independently built VeyraPFBackend in Sources/CNetworkPF has a separate
+component LICENSE: newly authored wrapper code is BSD-2-Clause; the identified
+Apple ABI excerpts retain their APSL-2.0 and BSD notices and APPLE_LICENSE.
+Those excerpts are not relicensed under either this GPL notice or the wrapper's
+BSD license. The GPL service invokes the separate tool and does not link its
+objects or import its private ABI declarations. The newly authored system-DNS
+adapter and its identified CoreDNS patch in EngineAdapters/SystemDNS are
+separately provided under Apache-2.0 with their retained upstream notices.
+The separate experimental system-service components are not included in the
+standard Veyra installer.
+
+Local app builds bundle Mihomo v1.19.34 and CoreDNS v1.15.0 for isolated
+loopback operation. Their respective copyrights and licenses are retained
+under LicenseTexts and in the app resources. Corresponding source archive
+locations and provenance are recorded in LicenseTexts/EngineSourceNotices.json
+and .build/engine-sources/SourceRecords.json. Published installers include a
+separate source-materials archive. Keep the corresponding source materials
+and required notices with any redistribution.

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "mihomo",
+      "version": "1.19.34",
+      "license": "GPL-3.0-or-later",
+      "url": "https://api.github.com/repos/MetaCubeX/mihomo/tarball/v1.19.34",
+      "tag": "v1.19.34",
+      "upstreamRoot": "MetaCubeX-mihomo-0455d0d",
+      "archiveRelativePath": ".build/engine-sources/mihomo-download.f9d1C4/source.tar.gz",
+      "sha256": "a6a5542bbe4e53d3ded82cf21f8dd31185cb3c2da1dbb223f07c05b97a1bf905",
+      "hashTrust": "locally-computed-observation-not-pretrusted-upstream-checksum",
+      "symlinkEntriesRejectedFromExtraction": [],
+      "licenseAndNoticeFiles": [
+        {
+          "upstreamPath": "MetaCubeX-mihomo-0455d0d/LICENSE",
+          "localPath": "LicenseTexts/mihomo-v1.19.34/LICENSE",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        }
+      ],
+      "upstreamNoticePresent": false,
+      "sourceScope": "Unmodified upstream tagged source archive, including upstream dependency manifests; not a claim of independently reconstructed reproducible binaries or complete transitive dependency compliance."
+    },
+    {
+      "id": "coredns",
+      "version": "1.15.0",
+      "license": "Apache-2.0",
+      "url": "https://api.github.com/repos/coredns/coredns/tarball/v1.15.0",
+      "tag": "v1.15.0",
+      "upstreamRoot": "coredns-coredns-a6fde3f",
+      "archiveRelativePath": ".build/engine-sources/coredns-download.clmf1l/source.tar.gz",
+      "sha256": "2c938eb4f162a36a29a0e8b63f01afa624ede07b19428fd720bed056a18c564b",
+      "hashTrust": "locally-computed-observation-not-pretrusted-upstream-checksum",
+      "symlinkEntriesRejectedFromExtraction": [
+        "coredns-coredns-a6fde3f/CODE_OF_CONDUCT.md",
+        "coredns-coredns-a6fde3f/CONTRIBUTING.md",
+        "coredns-coredns-a6fde3f/SECURITY.md"
+      ],
+      "licenseAndNoticeFiles": [
+        {
+          "upstreamPath": "coredns-coredns-a6fde3f/LICENSE",
+          "localPath": "LicenseTexts/coredns-v1.15.0/LICENSE",
+          "sha256": "f0530760b1e2ffcf23df322db638ee06d06fc07fead0ed3ddd710f2e224698a9"
+        }
+      ],
+      "upstreamNoticePresent": false,
+      "sourceScope": "Unmodified upstream tagged source archive, including upstream dependency manifests; not a claim of independently reconstructed reproducible binaries or complete transitive dependency compliance."
+    }
+  ]
+}

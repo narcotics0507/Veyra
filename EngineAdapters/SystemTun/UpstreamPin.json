@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "adapterStrategy": "Existing pinned release binary, native Darwin utun descriptor handoff. No upstream source patch and no engine rebuild.",
+  "provenanceLimit": "Observed archive and executable hashes are exact local pins, not independent source-to-binary reproducibility or upstream authenticity proof. Official release build metadata reports vcs.modified=true. Preserve original local-mode binaries and supply records unchanged.",
+  "darwinProcessABI": {
+    "privateHeaderABI": "PROC_PIDUNIQIDENTIFIERINFO=17, 56-byte proc_uniqidentifierinfo; Apple source labels structure API, absent from public SDK. Exact size mismatch fails closed.",
+    "headerObservedURL": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/main/bsd/sys/proc_info_private.h",
+    "headerObservedSHA256": "ccc01e88d5bf47bc9c3f5ba3a25c3e6202bbcd7b86aa967af31d714657571c3b",
+    "kernelObservedURL": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/main/bsd/kern/kern_proc.c",
+    "kernelObservedSHA256": "34f745a213769ffa47b4edace6e3e158f654075def1b0fe50edf97f9bf53589d",
+    "execIdentityEvidence": "kern_proc.c lines 503-512: IDENT_VALIDATION_PROC_MAY_EXEC skips pidversion comparison, always validates uniqueid; source evidence only, guest execution still required.",
+    "trust": "Observed source snapshots, not authenticated shipped-kernel equivalence. No SIP/entitlement bypass; Mach access failure remains fail-closed."
+  },
+  "mihomo": {
+    "tag": "v1.19.34",
+    "revision": "0455d0d28c4526937380505153e65a843d8612e8",
+    "sourceURL": "https://api.github.com/repos/MetaCubeX/mihomo/tarball/v1.19.34",
+    "sourceRoot": "MetaCubeX-mihomo-0455d0d",
+    "sourceSHA256": "a6a5542bbe4e53d3ded82cf21f8dd31185cb3c2da1dbb223f07c05b97a1bf905",
+    "binaryDarwinArm64PreSigningSHA256": "a55a9073f9b7b1fa596a82c034d2dae3407ec34732102b6e42c5513ce3033f34",
+    "releaseBuildToolchain": "go1.26.11",
+    "releaseBuildTags": "with_gvisor",
+    "releaseBuildVCSModified": true,
+    "auditedFilesSHA256": {
+      "go.mod": "83ca6bf0ac01be6e27d867bce5e2cd88545e0109569f80918943a1a74ffae2cf",
+      "go.sum": "2261c66083889f247acddf9757411fa6980581bf43f009302223e2c94dcb7c3e",
+      "config/config.go": "14d577a607eb5fff79513057bc16052520b62731d9af9817481f3baf980e8653",
+      "listener/config/tun.go": "4428cefc29ecabc08ea01fe5d0b6c107e6b383b95f07aad7d4f7f6dcb5116fe1",
+      "listener/sing_tun/server.go": "6aec285afd721a40a859dac8b6539c1c481d2c53c7ca33eb10e2f40eb992e7a1",
+      "listener/sing_tun/dns.go": "0ed44fb9fc32ded9274f980270410b43d2b0a0145978ab170dd119da4f8c9984",
+      "listener/sing_tun/server_notwindows.go": "b455a1c900fa94bde40c09b01183c28414b1bf45810ff79ba5eb58f7c34ee66c",
+      "listener/sing_tun/tun_name_darwin.go": "7a4d320dc32daad805490630c86917aa7ed22d806669fe69746bf8d8d0be7df4",
+      "config/initial.go": "b1318d857e015aaff44ee7ba58f1e049c675704356d19e66626b9e5bde6a26e6",
+      "hub/executor/executor.go": "183595fd58704d60d2137463e751938c1a02a23b57ef1d977b647e3640b64849"
+    }
+  },
+  "singTun": {
+    "module": "github.com/metacubex/sing-tun",
+    "version": "v0.4.29",
+    "goSum": "h1:KIULEuW0iFXxLegOgrW8orq5Sx4TCBBhwo6j8+CIFBs=",
+    "goModSum": "h1:eCWMOzQLc804EJBORaOxUOHzqTjb8qbCnO2tbsQF1vA=",
+    "sourceURL": "https://proxy.golang.org/github.com/metacubex/sing-tun/@v/v0.4.29.zip",
+    "moduleZipObservedSHA256": "c1eba366feaf7bb19049ccaa2e517e8649df69844f29c0d40c7da93fcd17cb7c",
+    "license": "GPL-3.0-or-later",
+    "auditedFilesSHA256": {
+      "go.mod": "d52ff5a3e8161d7ea59d4301a129956e55f2726d74761fab5bc59e0d4d8cfd0d",
+      "tun.go": "da9c14e7d647941d43cd61176fb5846ab5837faf1f6e8be0ee8b45768b8b382b",
+      "tun_darwin.go": "6160ae1f55ce97bb915a0ae27e17604074081031bfba6e1bf8312870a420a1df",
+      "tun_darwin_gvisor.go": "9812fa296992ccc9a4ac89af5cf9084f0a9322c78c4396217c64f795eea027f6",
+      "LICENSE": "2f02b7486bcfa90d115c71a20437f3906b6fd5bef81c5dc0efd341399e89d0fd"
+    }
+  }
+}

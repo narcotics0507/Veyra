@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Veyra</string>
+    <key>CFBundleDisplayName</key><string>Veyra</string>
+    <key>CFBundleIdentifier</key><string>org.networkclient.preview</string>
+    <key>CFBundleVersion</key><string>23</string>
+    <key>CFBundleShortVersionString</key><string>0.6.9</string>
+    <key>CFBundleExecutable</key><string>Veyra</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>VeyraAppIcon.icns</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>用于连接你配置的局域网 DNS 和代理服务器，不扫描设备或自动更改系统网络设置。</string>
+    <key>NSLocationUsageDescription</key><string>仅在你启用 Wi-Fi 场景条件时读取网络名称，用于在本机匹配配置，不获取或上传地理位置。</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>macOS 要求定位授权才能读取 Wi-Fi 名称。Veyra 只在你主动启用相关条件时使用该名称，不上传。</string>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>

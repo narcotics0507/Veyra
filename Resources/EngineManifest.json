@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Explicit local engine supply; never fetch or install at application launch.",
+  "supportedPlatform": "darwin-arm64",
+  "sourceDistribution": "Pinned corresponding upstream source archives are provided locally in .build/engine-sources, outside the app. Preserve these archives and records with local copies; this preview is not a public source offer or a distribution-compliance certification.",
+  "engines": [
+    {
+      "id": "mihomo",
+      "version": "1.19.34",
+      "repository": "https://github.com/MetaCubeX/mihomo",
+      "releaseMetadataURL": "https://api.github.com/repos/MetaCubeX/mihomo/releases/tags/v1.19.34",
+      "releaseTag": "v1.19.34",
+      "license": "GPL-3.0-or-later",
+      "bundledPath": "Contents/Helpers/mihomo",
+      "source": {
+        "url": "https://api.github.com/repos/MetaCubeX/mihomo/tarball/v1.19.34",
+        "tag": "v1.19.34",
+        "archiveRelativePath": ".build/engine-sources/mihomo-download.f9d1C4/source.tar.gz",
+        "sourceRecordRelativePath": ".build/engine-sources/SourceRecords.json",
+        "observedSHA256": "a6a5542bbe4e53d3ded82cf21f8dd31185cb3c2da1dbb223f07c05b97a1bf905",
+        "trust": "Source archive hashes are locally computed observations, not pretrusted upstream checksums. See SourceRecords.json for exact archive and notice paths."
+      },
+      "platforms": {
+        "darwin-arm64": {
+          "preSigningBinarySHA256": "a55a9073f9b7b1fa596a82c034d2dae3407ec34732102b6e42c5513ce3033f34",
+          "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-darwin-arm64-v1.19.34.gz",
+          "archiveSHA256": "1a7a20eca63fbbaec90137717465bfde488d0db2a3a79b8fadebf9b2545b6e4c",
+          "archiveFormat": "gzip",
+          "archiveEntry": "mihomo",
+          "verified": true,
+          "verification": "Official stable release metadata and direct archive download verified with shasum -a 256; extracted binary checksums recorded separately."
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-darwin-amd64-v1.19.34.gz",
+          "archiveSHA256": "089b033be801ff365b6558851115238b443b237433aa0841bc3fa41ad75a3927",
+          "archiveFormat": "gzip",
+          "archiveEntry": "mihomo",
+          "verified": false,
+          "verification": "Metadata only; not downloaded, extracted, executed, packaged, or supported by this milestone."
+        }
+      }
+    },
+    {
+      "id": "coredns",
+      "version": "1.15.0",
+      "repository": "https://github.com/coredns/coredns",
+      "releaseMetadataURL": "https://api.github.com/repos/coredns/coredns/releases/tags/v1.15.0",
+      "releaseTag": "v1.15.0",
+      "license": "Apache-2.0",
+      "bundledPath": "Contents/Helpers/coredns",
+      "source": {
+        "url": "https://api.github.com/repos/coredns/coredns/tarball/v1.15.0",
+        "tag": "v1.15.0",
+        "archiveRelativePath": ".build/engine-sources/coredns-download.clmf1l/source.tar.gz",
+        "sourceRecordRelativePath": ".build/engine-sources/SourceRecords.json",
+        "observedSHA256": "2c938eb4f162a36a29a0e8b63f01afa624ede07b19428fd720bed056a18c564b",
+        "trust": "Source archive hashes are locally computed observations, not pretrusted upstream checksums. See SourceRecords.json for exact archive and notice paths."
+      },
+      "platforms": {
+        "darwin-arm64": {
+          "preSigningBinarySHA256": "a9bfb039e176b70872298737ea5a761d0eaa3c310ea064ce8e6b089ded6a630c",
+          "url": "https://github.com/coredns/coredns/releases/download/v1.15.0/coredns_1.15.0_darwin_arm64.tgz",
+          "archiveSHA256": "fd2836620676aa0c86f003e4ac7eebe0caa89eba6b0ca9ee82242ec39237eb4c",
+          "archiveFormat": "tar.gz",
+          "archiveEntry": "coredns",
+          "verified": true,
+          "verification": "Official stable release metadata and direct archive download verified with shasum -a 256; extracted binary checksums recorded separately."
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/coredns/coredns/releases/download/v1.15.0/coredns_1.15.0_darwin_amd64.tgz",
+          "archiveSHA256": "bfafe4fb4dceefee74473b48db74cc449a46036af938c9cf5bc2b292a331dade",
+          "archiveFormat": "tar.gz",
+          "archiveEntry": "coredns",
+          "verified": false,
+          "verification": "Metadata only; not downloaded, extracted, executed, packaged, or supported by this milestone."
+        }
+      }
+    }
+  ]
+}
