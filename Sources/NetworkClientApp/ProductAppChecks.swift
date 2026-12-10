@@ -39,6 +39,7 @@ enum ProductAppChecks {
         try await checkClashFallbackInProduction(root: root, checks: &checks)
         try checkNodeTestVersion(root: root, checks: &checks)
         try await checkConnectionVerification(root: root, checks: &checks)
+        try await checkConnectionVerificationRetries(root: root, checks: &checks)
         try await checkConnectionCancellationAndCleanup(root: root, checks: &checks)
         try await checkSelectedNodeFlow(root: root, checks: &checks)
         try await checkSelectionProofRollback(root: root, checks: &checks)
@@ -512,6 +513,63 @@ enum ProductAppChecks {
         try checks.check(direct.networkAccess.phase == .localReady && direct.networkVerificationTask == nil && direct.networkAccess.proxyID == nil, "default direct scene cannot publish proxy verification or start a probe")
         try checks.check(direct.networkAccess.detail.contains("默认直连") && direct.networkAccess.detail.contains("未验证代理链路"), "direct scene explicitly explains direct-only readiness")
         try assertDormant(direct, checks: &checks)
+    }
+
+    private static func checkConnectionVerificationRetries(root: URL, checks: inout Assertions) async throws {
+        let recovering = connectionFixture("connection-retries", root: root)
+        recovering.systemProxyEnabled = true
+        let firstRetry = ConnectionGate()
+        let generation = recovering.runtimeStatus?.generationID
+        let scene = recovering.appliedProfile
+        let verifiedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        var nodeCalls = 0, routeCalls = 0
+        var delays: [Duration] = []
+        recovering.networkVerificationServices = NetworkVerificationServices(testProxy: { _, _, _ in
+            nodeCalls += 1
+            if nodeCalls == 1 { throw EngineRuntimeError.proxyProbeTimedOut }
+            return 25
+        }, verifyRoute: { _, _ in
+            routeCalls += 1
+            if routeCalls < 5 { throw ProxyRouteVerificationError.timedOut }
+            return ProxyRouteVerification(latencyMilliseconds: 32, verifiedAt: verifiedAt)
+        }, waitBeforeRetry: { delay in
+            delays.append(delay)
+            if delays.count == 1 { await firstRetry.wait() }
+        })
+        recovering.beginNetworkVerification(automaticallyRetry: true)
+        defer { firstRetry.release(); recovering.networkVerificationTask?.cancel() }
+        let verification = recovering.networkVerificationTask
+        try await waitForConnection("retry after node timeout") { firstRetry.arrivals == 1 }
+        try checks.check(recovering.networkAccess.phase == .retrying && recovering.networkAccess.verifiedAt == nil &&
+                         routeCalls == 0, "a failed node check publishes retry status and does not fabricate route proof")
+        firstRetry.release()
+        await verification?.value
+        try checks.check(delays == [.seconds(2), .seconds(5), .seconds(15), .seconds(60), .seconds(60)] &&
+                         nodeCalls == 6 && routeCalls == 5, "automatic verification retries both layers with paced backoff capped at one minute")
+        try checks.check(recovering.networkAccess.phase == .verifiedLocal && recovering.networkAccess.verifiedAt == verifiedAt &&
+                         !recovering.hasPendingConnectionCleanup, "successful retry clears retry status and stops polling")
+        try checks.check(recovering.systemProxyEnabled && recovering.runtimeStatus?.generationID == generation &&
+                         recovering.appliedProfile == scene && recovering.runtimeTask == nil,
+                         "retry keeps the existing system proxy, engine generation and applied scene")
+
+        let canceled = connectionFixture("connection-retry-canceled", root: root)
+        canceled.systemProxyEnabled = true
+        let pendingRetry = ConnectionGate()
+        var attempts = 0
+        canceled.networkVerificationServices = NetworkVerificationServices(testProxy: { _, _, _ in 15 }, verifyRoute: { _, _ in
+            attempts += 1
+            throw ProxyRouteVerificationError.connectionFailed
+        }, waitBeforeRetry: { _ in await pendingRetry.wait() })
+        canceled.beginNetworkVerification(automaticallyRetry: true)
+        defer { pendingRetry.release(); canceled.networkVerificationTask?.cancel() }
+        let oldVerification = canceled.networkVerificationTask
+        try await waitForConnection("pending retry before scene change") { pendingRetry.arrivals == 1 }
+        canceled.invalidateNetworkVerification()
+        pendingRetry.release()
+        await oldVerification?.value
+        try checks.check(attempts == 1 && canceled.networkAccess.phase == .localReady &&
+                         canceled.networkAccess.verifiedAt == nil && !canceled.hasPendingConnectionCleanup,
+                         "changing the applied context cancels its pending retry without restoring stale status")
     }
 
     private static func checkConnectionCancellationAndCleanup(root: URL, checks: inout Assertions) async throws {

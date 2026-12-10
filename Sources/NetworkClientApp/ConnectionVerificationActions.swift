@@ -198,7 +198,7 @@ extension AppStore {
         return snapshot
     }
 
-    func beginNetworkVerification() {
+    func beginNetworkVerification(automaticallyRetry: Bool = false) {
         guard !usesSystemTunnel, !hasSystemCaptureSession, !systemProtectionNeedsUnlock else {
             updateSystemCapturePresentation(); return
         }
@@ -230,52 +230,72 @@ extension AppStore {
         let driver = managedDriver
         let credentials = appliedCredentialVault
         let root = configurationStore.url.deletingLastPathComponent().appendingPathComponent("NodeChecks", isDirectory: true)
+        let retryDelays: [Duration] = [.seconds(2), .seconds(5), .seconds(15), .seconds(60)]
         let task = Task { [weak self] in
-            guard let self else { return }
             defer {
-                networkVerificationTasks[token] = nil
-                if networkVerificationGeneration == token || networkVerificationTasks.isEmpty { networkVerificationTask = nil }
+                self?.networkVerificationTasks[token] = nil
+                if let self, self.networkVerificationGeneration == token || self.networkVerificationTasks.isEmpty {
+                    self.networkVerificationTask = nil
+                }
             }
             for predecessor in predecessors { await predecessor.value }
-            guard verificationIsCurrent(snapshot), let target = URL(string: "https://www.google.com/generate_204") else { return }
-            do {
-                try Task.checkCancellation()
-                if let proxy {
-                    networkAccess.phase = .verifyingProxy
-                    let latency: Int
-                    if let services {
-                        latency = try await services.testProxy(snapshot, proxy, target)
-                    } else if listeners.controllerPort != nil, let driver {
-                        latency = try await driver.testProxy(id: proxy.id, url: target)
-                    } else {
-                        guard let credentials, let rootDNS = scene.dnsPolicies.first(where: { $0.domains.contains(".") }) else {
-                            throw WorkspaceOperationError("已应用场景缺少可验证的默认 DNS 或凭据快照。")
+            guard let target = URL(string: "https://www.google.com/generate_204") else { return }
+            var retryIndex = 0
+            while !Task.isCancelled {
+                do {
+                    guard let self, verificationIsCurrent(snapshot) else { return }
+                    if automaticallyRetry && !systemProxyEnabled { return }
+                    try Task.checkCancellation()
+                    if let proxy {
+                        if retryIndex == 0 { networkAccess.phase = .verifyingProxy }
+                        let latency: Int
+                        if let services {
+                            latency = try await services.testProxy(snapshot, proxy, target)
+                        } else if listeners.controllerPort != nil, let driver {
+                            latency = try await driver.testProxy(id: proxy.id, url: target)
+                        } else {
+                            guard let credentials, let rootDNS = scene.dnsPolicies.first(where: { $0.domains.contains(".") }) else {
+                                throw WorkspaceOperationError("已应用场景缺少可验证的默认 DNS 或凭据快照。")
+                            }
+                            latency = try await NodeProbeService.run(proxy: proxy, rootDNS: rootDNS, vault: credentials, root: root, target: target)
                         }
-                        latency = try await NodeProbeService.run(proxy: proxy, rootDNS: rootDNS, vault: credentials, root: root, target: target)
+                        try Task.checkCancellation()
+                        guard verificationIsCurrent(snapshot) else { return }
+                        guard latency > 0 else { throw WorkspaceOperationError("代理没有返回有效的实测延迟。") }
+                        if nodeTests[proxy.id]?.testing != true {
+                            nodeTests[proxy.id] = NodeTestPresentation(testing: false, milliseconds: latency,
+                                                                      testedProxy: proxy, probeHost: target.host)
+                        }
                     }
+                    if retryIndex == 0 { networkAccess.phase = .verifyingRoute }
+                    let proof: ProxyRouteVerification
+                    if let services { proof = try await services.verifyRoute(listeners.mixedPort, target) }
+                    else { proof = try await ProxyRouteVerifier.verify(port: listeners.mixedPort, url: target) }
                     try Task.checkCancellation()
                     guard verificationIsCurrent(snapshot) else { return }
-                    guard latency > 0 else { throw WorkspaceOperationError("代理没有返回有效的实测延迟。") }
-                    nodeTests[proxy.id] = NodeTestPresentation(testing: false, milliseconds: latency,
-                                                              testedProxy: proxy, probeHost: target.host)
+                    guard proof.latencyMilliseconds > 0 else { throw WorkspaceOperationError("本地入口没有返回有效的实测延迟。") }
+                    networkAccess = NetworkAccessPresentation(phase: .verifiedLocal, profileID: scene.id, proxyID: proxy?.id, verifiedAt: proof.verifiedAt)
+                    return
+                } catch {
+                    guard let self, verificationIsCurrent(snapshot) else { return }
+                    if error is CancellationError || Task.isCancelled {
+                        networkAccess = NetworkAccessPresentation(phase: .localReady, profileID: scene.id, proxyID: proxy?.id,
+                                                                   message: "验证已取消；本地服务仍在运行。")
+                        return
+                    }
+                    guard automaticallyRetry, systemProxyEnabled else {
+                        networkAccess = NetworkAccessPresentation(phase: .failed, profileID: scene.id, proxyID: proxy?.id,
+                                                                   message: "代理链路验证未通过。本地服务与已应用快照已保留；请检查节点或网络后重新验证。")
+                        return
+                    }
+                    networkAccess = NetworkAccessPresentation(phase: .retrying, profileID: scene.id, proxyID: proxy?.id)
                 }
-                networkAccess.phase = .verifyingRoute
-                let proof: ProxyRouteVerification
-                if let services { proof = try await services.verifyRoute(listeners.mixedPort, target) }
-                else { proof = try await ProxyRouteVerifier.verify(port: listeners.mixedPort, url: target) }
-                try Task.checkCancellation()
-                guard verificationIsCurrent(snapshot) else { return }
-                guard proof.latencyMilliseconds > 0 else { throw WorkspaceOperationError("本地入口没有返回有效的实测延迟。") }
-                networkAccess = NetworkAccessPresentation(phase: .verifiedLocal, profileID: scene.id, proxyID: proxy?.id, verifiedAt: proof.verifiedAt)
-            } catch {
-                guard verificationIsCurrent(snapshot) else { return }
-                if error is CancellationError || Task.isCancelled {
-                    networkAccess = NetworkAccessPresentation(phase: .localReady, profileID: scene.id, proxyID: proxy?.id,
-                                                               message: "验证已取消；本地服务仍在运行，未取得互联网连通性证据。")
-                } else {
-                    networkAccess = NetworkAccessPresentation(phase: .failed, profileID: scene.id, proxyID: proxy?.id,
-                                                               message: "代理链路验证未通过。本地服务与已应用快照已保留；请检查节点或网络后重新验证。未接管浏览器或系统网络。")
-                }
+                let delay = retryDelays[retryIndex]
+                retryIndex = min(retryIndex + 1, retryDelays.count - 1)
+                do {
+                    if let services { try await services.waitBeforeRetry(delay) }
+                    else { try await Task.sleep(for: delay) }
+                } catch { return }
             }
         }
         networkVerificationTasks[token] = task

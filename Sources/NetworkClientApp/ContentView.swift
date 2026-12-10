@@ -184,7 +184,7 @@ struct ContentView: View {
         switch store.networkAccess.phase {
         case .verifiedLocal, .verifiedSystem: .green
         case .failed, .systemSetupRequired, .protectedDisconnected: .orange
-        case .preparing, .verifyingProxy, .verifyingRoute, .preparingSystem, .verifyingSystem, .unlockingNetwork: Veyra.accent
+        case .preparing, .verifyingProxy, .verifyingRoute, .retrying, .preparingSystem, .verifyingSystem, .unlockingNetwork: Veyra.accent
         case .inactive, .localReady, .systemReadyUnverified: .secondary
         }
     }
@@ -351,6 +351,7 @@ private func runtimeContextDescription(_ store: AppStore) -> String {
     case .verifiedLocal: return store.managesSystemProxy ? "代理已连通" : "本地链路已验证"
     case .verifiedSystem: return "系统链路已验证"
     case .failed: return "链路待检查"
+    case .retrying: return "正在重试链路检查"
     case .preparing, .verifyingProxy, .verifyingRoute, .preparingSystem, .verifyingSystem: return "正在验证连接"
     case .localReady: return store.managesSystemProxy ? "代理已开启，待验证网络" : "本地入口就绪"
     case .systemReadyUnverified: return "系统已接入，待验证"

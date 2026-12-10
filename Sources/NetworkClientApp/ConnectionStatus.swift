@@ -4,7 +4,7 @@ import NetworkRuntime
 
 /// Internet evidence is deliberately separate from the engine's local readiness state.
 enum NetworkAccessPhase: String {
-    case inactive, preparing, localReady, verifyingProxy, verifyingRoute, verifiedLocal, failed
+    case inactive, preparing, localReady, verifyingProxy, verifyingRoute, retrying, verifiedLocal, failed
     case systemSetupRequired, preparingSystem, systemReadyUnverified, verifyingSystem, verifiedSystem
     case protectedDisconnected, unlockingNetwork
 }
@@ -24,6 +24,7 @@ struct NetworkAccessPresentation: Equatable {
         case .localReady: "本地入口已就绪"
         case .verifyingProxy: "正在验证所选代理"
         case .verifyingRoute: "正在验证本地代理链路"
+        case .retrying: "正在重试代理链路检查"
         case .verifiedLocal: "代理链路已验证"
         case .failed: systemAccess ? "系统接入状态未确认" : "代理链路尚未验证"
         case .systemSetupRequired: "系统接入需要设置"
@@ -44,6 +45,7 @@ struct NetworkAccessPresentation: Equatable {
         case .localReady: return "本地代理和 DNS 已就绪，尚未验证互联网链路；未接管浏览器。"
         case .verifyingProxy: return "通过实际应用的默认代理请求 Google 连通性检查。"
         case .verifyingRoute: return "通过本应用的本地代理入口检查 HTTPS 响应；不会修改系统设置。"
+        case .retrying: return "代理仍在运行，Veyra 会重新检查当前场景的连通性。"
         case .verifiedLocal: return "所选代理与本地入口均已通过验证。浏览器需自行使用本地代理；系统网络未被接管。"
         case .failed: return "未取得完整的互联网连通性证据；请检查节点后重新连接。"
         case .systemSetupRequired: return "需要用户明确安装配套系统服务并完成管理员授权。未建立系统接入，也不会回退到本地代理并宣称成功。"
@@ -110,8 +112,9 @@ struct NetworkSystemAppliedSnapshot: Sendable {
     let settings: SystemAccessSettings
 }
 
-/// Tests inject only these two requests; production always uses the real runtime APIs.
+/// Verification tests can supply controlled responses and advance the retry wait.
 struct NetworkVerificationServices {
     var testProxy: @MainActor (NetworkVerificationSnapshot, ProxyEndpoint, URL) async throws -> Int
     var verifyRoute: @MainActor (Int, URL) async throws -> ProxyRouteVerification
+    var waitBeforeRetry: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 }

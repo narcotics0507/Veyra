@@ -226,7 +226,7 @@ extension AppStore {
                     recordSupportEvent(.policyUpdated)
                     notice = "配置已生效"
                     if !shutdownInProgress, !Task.isCancelled, revision == configurationRevision,
-                       credentialsRevision == credentialRevision { beginNetworkVerification() }
+                       credentialsRevision == credentialRevision { beginNetworkVerification(automaticallyRetry: systemProxyEnabled) }
                     completion?(true)
                     await refreshManagedStatus()
                     return
@@ -312,7 +312,8 @@ extension AppStore {
                     notice = managesSystemProxy ? "已应用 \(scene.name)" : "本地服务已应用 \(scene.name)；尚未接管浏览器或系统网络。"
                     if !Task.isCancelled, !shutdownInProgress,
                        configurationRevision == revision, credentialRevision == credentialsRevision {
-                        beginNetworkVerification()
+                        // A node change must resolve its verification before deciding on rollback.
+                        beginNetworkVerification(automaticallyRetry: systemProxyEnabled && selectionRollback == nil)
                     } else {
                         invalidateNetworkVerification(message: "本地服务已应用，但配置已变化或操作已取消；尚未验证互联网链路。")
                     }
@@ -734,7 +735,10 @@ extension AppStore {
         runtimeStatus = status
         if managesSystemProxy, systemProxyEnabled, !runtimeOperation {
             if status.state == .stopped || status.state == .failed { try? await stopSystemProxy() }
-            if !systemProxyConnection.active { systemProxyEnabled = false }
+            if systemProxyEnabled, !systemProxyConnection.active {
+                systemProxyEnabled = false
+                invalidateNetworkVerification()
+            }
         }
         if status.state != .running, networkAccess.phase != .inactive, networkAccess.phase != .preparing {
             invalidateNetworkVerification()

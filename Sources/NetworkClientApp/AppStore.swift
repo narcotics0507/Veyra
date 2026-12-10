@@ -245,7 +245,11 @@ final class AppStore: ObservableObject {
                 let preferredPort = (preferredListenersAtApply ?? effectiveListeners).mixedPort
                 let endpoint = activeLocalListeners.mixedPort == preferredPort
                     ? address : "\(address) · 临时使用，首选端口 \(preferredPort)"
-                return networkAccess.phase == .failed ? "\(endpoint) · 连通性待检查" : endpoint
+                switch networkAccess.phase {
+                case .retrying: return "\(endpoint) · 正在自动重试"
+                case .failed: return "\(endpoint) · 连通性待检查"
+                default: return endpoint
+                }
             }
             return defaultProxySelection == nil ? "请先添加并选择一个默认出口" : "适用于遵循 macOS 系统代理设置的应用"
         }

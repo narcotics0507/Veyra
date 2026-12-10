@@ -11,7 +11,7 @@ struct OverviewView: View {
         switch store.networkAccess.phase {
         case .verifiedLocal, .verifiedSystem: .green
         case .failed, .systemSetupRequired, .protectedDisconnected: .orange
-        case .preparing, .verifyingProxy, .verifyingRoute, .preparingSystem, .verifyingSystem, .unlockingNetwork: Veyra.accent
+        case .preparing, .verifyingProxy, .verifyingRoute, .retrying, .preparingSystem, .verifyingSystem, .unlockingNetwork: Veyra.accent
         case .inactive, .localReady, .systemReadyUnverified: .secondary
         }
     }
