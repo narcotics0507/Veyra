@@ -1,4 +1,4 @@
-Veyra 0.6.9 使用说明
+Veyra 0.6.10 使用说明
 Apple Silicon / macOS 14+ 本地测试版
 
 安装与连接
