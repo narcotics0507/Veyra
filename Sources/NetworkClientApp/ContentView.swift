@@ -234,19 +234,6 @@ struct ContentView: View {
                     .disabled(store.isReadOnly || store.connectionActionBusy)
             }
         }
-        ToolbarItem(placement: .primaryAction) {
-            if !store.needsSetup {
-                Menu {
-                    Button("查看配置…") { store.showConfiguration = true }
-                    Divider()
-                    Button("导入 Clash 规则…") { store.showClashMigration = true }
-                        .disabled(store.isReadOnly || store.importBusy || store.runtimeOperation || store.bulkCommitInFlight)
-                    Button("恢复 Veyra 配置备份…") { store.importConfiguration() }
-                        .disabled(store.isReadOnly || store.importBusy || store.runtimeOperation || store.bulkCommitInFlight)
-                    Button("备份 Veyra 配置…") { store.exportConfiguration() }
-                } label: { Label("更多操作", systemImage: "ellipsis.circle") }.menuIndicator(.hidden)
-            }
-        }
     }
 
     private func setSidebarVisible(_ visible: Bool, completion: @escaping () -> Void = {}) {

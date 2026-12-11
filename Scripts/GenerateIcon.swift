@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -19,14 +20,23 @@ func readPNG(_ path: String) throws -> CGImageSource {
 }
 
 func exportPNG(from source: CGImageSource, pixels: Int, to url: URL) throws {
-    let options = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceThumbnailMaxPixelSize: pixels
-    ] as CFDictionary
-    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
-          image.width == pixels, image.height == pixels else {
+    guard let artwork = CGImageSourceCreateImageAtIndex(source, 0, nil),
+          artwork.width == artwork.height, artwork.width >= pixels else {
         throw IconError("Expected a square icon source of at least \(pixels) pixels for \(url.lastPathComponent)")
     }
+    // The artwork already fills 90% of its canvas. Centre it at 8/9 scale
+    // to give its visible tile the same 80% footprint at every iconset size.
+    guard let canvas = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8,
+                                 bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        throw IconError("Could not allocate icon canvas")
+    }
+    let side = CGFloat(pixels)
+    let canvasRect = CGRect(x: 0, y: 0, width: side, height: side)
+    canvas.clear(canvasRect)
+    canvas.interpolationQuality = .high
+    canvas.draw(artwork, in: canvasRect.insetBy(dx: side / 18, dy: side / 18))
+    guard let image = canvas.makeImage() else { throw IconError("Could not render icon") }
     guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
         throw IconError("Could not create \(url.path)")
     }
