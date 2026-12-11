@@ -5,8 +5,8 @@
     <key>CFBundleName</key><string>Veyra</string>
     <key>CFBundleDisplayName</key><string>Veyra</string>
     <key>CFBundleIdentifier</key><string>org.networkclient.preview</string>
-    <key>CFBundleVersion</key><string>25</string>
-    <key>CFBundleShortVersionString</key><string>0.6.11</string>
+    <key>CFBundleVersion</key><string>26</string>
+    <key>CFBundleShortVersionString</key><string>0.6.12</string>
     <key>CFBundleExecutable</key><string>Veyra</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>VeyraAppIcon.icns</string>

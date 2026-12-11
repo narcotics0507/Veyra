@@ -28,6 +28,8 @@ Veyra 是面向 Apple Silicon Mac 的代理和分流客户端，可以导入订�
 
 切换默认出口会影响未命中规则的连接，显式指定节点的规则继续使用各自的节点。HTTP 和 HTTPS 默认出口只承载 TCP，其他协议会被阻止。
 
+域名规则支持 `*.example.com`、`api?.example.com` 等通配写法。`*.example.com` 匹配各级子域名。IP 规则可以输入单个 IP、显式 CIDR，或用 `192.168.0.*`、`192.168.0.0` 表示 `192.168.0.0/24`。
+
 ## 导入订阅与规则
 
 - **节点**支持 Clash / Mihomo YAML 的 `proxies`、分享链接及其 Base64 集合。支持 SOCKS5、HTTP、HTTPS、Shadowsocks、VMess、VLESS、Trojan、Hysteria2 和 AnyTLS 的已适配选项，具体以导入预览为准。普通订阅只提取节点，遇到不支持的关键选项会在预览列出原因。

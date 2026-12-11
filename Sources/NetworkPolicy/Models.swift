@@ -60,7 +60,7 @@ public struct ProxyEndpoint: Identifiable, Codable, Equatable, Sendable {
 }
 
 public enum MatchKind: String, Codable, CaseIterable, Sendable {
-    case domain, domainSuffix, application, ipCIDR, all
+    case domain, domainSuffix, domainWildcard, application, ipCIDR, all
 }
 
 public enum TrafficProtocol: String, Codable, CaseIterable, Sendable {

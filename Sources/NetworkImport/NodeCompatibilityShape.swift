@@ -19,7 +19,7 @@ public enum NodeCompatibilityShape {
         ]
         let protocols: Set<String> = ["socks5", "http", "https", "ss", "vmess", "vless", "trojan", "hysteria2", "hy2", "anytls"]
         let groupTypes: Set<String> = ["select", "url-test", "fallback", "load-balance", "relay"]
-        let ruleKinds: Set<String> = ["DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-REGEX", "IP-CIDR", "IP-CIDR6", "SRC-IP-CIDR", "DST-PORT", "SRC-PORT", "NETWORK", "MATCH", "GEOIP", "GEOSITE", "RULE-SET", "PROCESS-NAME", "PROCESS-PATH", "PROCESS-NAME-REGEX", "AND", "OR", "NOT", "IN-PORT", "DSCP"]
+        let ruleKinds: Set<String> = ["DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-WILDCARD", "DOMAIN-KEYWORD", "DOMAIN-REGEX", "IP-CIDR", "IP-CIDR6", "SRC-IP-CIDR", "DST-PORT", "SRC-PORT", "NETWORK", "MATCH", "GEOIP", "GEOSITE", "RULE-SET", "PROCESS-NAME", "PROCESS-PATH", "PROCESS-NAME-REGEX", "AND", "OR", "NOT", "IN-PORT", "DSCP"]
         var counts: [String: Int] = [:]
         for (list, category, vocabulary) in [("proxies", "node", protocols), ("proxy-groups", "group", groupTypes)] {
             for item in root[list]?.array ?? [] {

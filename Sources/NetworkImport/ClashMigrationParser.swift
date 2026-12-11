@@ -144,7 +144,7 @@ public enum ClashMigrationParser {
     private static func parseRule(_ text: String, ordinal: Int, lookup: (String) -> ClashMigrationTarget, ambiguous: Set<String>) -> ClashMigrationRule {
         let pieces = text.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
         let token = pieces.first ?? ""
-        let supported = ["DOMAIN", "DOMAIN-SUFFIX", "IP-CIDR", "IP-CIDR6", "DST-PORT", "NETWORK", "MATCH"]
+        let supported = ["DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-WILDCARD", "IP-CIDR", "IP-CIDR6", "DST-PORT", "NETWORK", "MATCH"]
         let kind = supported.contains(token) ? token : "UNSUPPORTED"
         func row(_ match: RuleMatch?, _ target: ClashMigrationTarget = .unresolved, _ targetName: String = "未解析目标", _ issue: ClashMigrationIssue? = nil) -> ClashMigrationRule {
             .init(id: UUID(), ordinal: ordinal, kind: kind, match: match, target: target, targetName: targetName, issue: issue)
@@ -162,6 +162,7 @@ public enum ClashMigrationParser {
         switch token {
         case "DOMAIN": match = .init(kind: .domain, value: pieces[1])
         case "DOMAIN-SUFFIX": match = .init(kind: .domainSuffix, value: pieces[1])
+        case "DOMAIN-WILDCARD": match = .init(kind: .domainWildcard, value: pieces[1])
         case "IP-CIDR", "IP-CIDR6":
             guard validCIDR(pieces[1], ipv6: token == "IP-CIDR6") else { return row(nil, target, display, .invalidRule) }
             match = .init(kind: .ipCIDR, value: pieces[1], noResolve: pieces.count == expected + 1)

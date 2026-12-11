@@ -8,7 +8,7 @@ enum RuleTarget: String, CaseIterable, Identifiable {
     init(_ kind: MatchKind) {
         switch kind {
         case .application: self = .application
-        case .domain, .domainSuffix: self = .domain
+        case .domain, .domainSuffix, .domainWildcard: self = .domain
         case .ipCIDR: self = .ip
         case .all: self = .other
         }
@@ -29,8 +29,8 @@ enum RuleTarget: String, CaseIterable, Identifiable {
     var emptyDetail: String {
         switch self {
         case .application: "选择微信、浏览器或其他应用，指定它的连接方式。"
-        case .domain: "填写网站域名，例如 example.com，并选择直连、代理或阻止。"
-        case .ip: "填写单个 IP 地址或网段，例如 192.168.1.0/24。"
+        case .domain: "填写网站域名或通配符，例如 *.example.com。"
+        case .ip: "填写单个 IP 地址，或用 192.168.0.0、192.168.0.* 等写法添加网段。"
         case .other: "端口、协议和所有连接的规则在这里设置。"
         }
     }
@@ -50,12 +50,11 @@ struct RuleTargetTabs: View {
                             Text(count.formatted()).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }.font(Veyra.caption.weight(current ? .semibold : .medium))
-                        .lineLimit(1).padding(.horizontal, 7).padding(.vertical, 6)
+                        .lineLimit(1)
                         .frame(maxWidth: .infinity)
                         .foregroundStyle(current ? Veyra.accent : Color.primary)
-                        .background(current ? Veyra.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityAddTraits(current ? .isSelected : [])
+                }.buttonStyle(VeyraControlStyle(appearance: current ? .selected : .quiet, horizontalPadding: 7))
+                    .accessibilityAddTraits(current ? .isSelected : [])
             }
         }.padding(3).background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7))
     }

@@ -299,8 +299,13 @@ struct ProxiesView: View {
                 Spacer()
                 SearchField(prompt: "搜索节点", text: $search).frame(maxWidth: 220)
                 Button { test(nodes) } label: {
-                    Label(batchRunning ? "测速中…" : "批量测速", systemImage: "speedometer")
-                }.disabled(locked || store.isSampleWorkspace || nodes.isEmpty)
+                    HStack(spacing: 6) {
+                        if batchRunning { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "speedometer") }
+                        Text(batchRunning ? "测速中…" : "批量测速")
+                    }.font(Veyra.body.weight(.medium))
+                }.buttonStyle(VeyraControlStyle(appearance: .outlined, height: 32))
+                    .disabled(locked || store.isSampleWorkspace || nodes.isEmpty)
                 Menu {
                     Button("添加订阅…") { store.showSubscriptionImport = true }
                     Button("导入节点…") { store.showNodeImport = true }
@@ -427,7 +432,8 @@ struct ProxiesView: View {
         return Button { Task { _ = await store.refreshSubscription(source) } } label: {
             if refreshing { ProgressView().controlSize(.mini).accessibilityLabel("更新中") }
             else { Label("更新", systemImage: "arrow.clockwise") }
-        }.controlSize(.small).disabled(locked || refreshing || store.isSampleWorkspace || source.urlReference == nil)
+        }.buttonStyle(VeyraControlStyle(appearance: .outlined))
+            .disabled(locked || refreshing || store.isSampleWorkspace || source.urlReference == nil)
     }
 
     private func groupRow(_ group: AutomaticProxyGroup) -> some View {
@@ -437,9 +443,11 @@ struct ProxiesView: View {
                             subtitle: group.strategy == .fallback ? "优先用列表中第一个可用节点" : "自动选延迟较低的节点") {
                 _ = store.chooseAutomaticGroup(group)
             }
-            Button { test(nodes.filter { group.members.contains($0.id) }) } label: {
-                Label("组内测速", systemImage: "speedometer").labelStyle(.iconOnly)
-            }.buttonStyle(.borderless).disabled(locked || store.isSampleWorkspace)
+            let eligible = nodes.filter { group.members.contains($0.id) }
+            Button { test(eligible) } label: {
+                Label("组内测速", systemImage: "speedometer").font(Veyra.caption.weight(.medium))
+            }.buttonStyle(VeyraControlStyle(appearance: .outlined))
+                .disabled(locked || store.isSampleWorkspace || eligible.isEmpty)
         }.padding(.horizontal, 15).padding(.vertical, 8)
             .background(Veyra.accent.opacity(selected ? 0.12 : 0.04))
     }
@@ -451,12 +459,13 @@ struct ProxiesView: View {
                 _ = store.chooseProxyAndConnect(node.id)
             }.help("\(node.host):\(node.port)")
             Button { Task { await store.testProxy(node) } } label: { latency(node) }
-                .buttonStyle(.plain).disabled(locked || store.isSampleWorkspace || store.nodeTests[node.id]?.testing == true)
+                .buttonStyle(VeyraControlStyle(appearance: .outlined))
+                .disabled(locked || store.isSampleWorkspace || store.nodeTests[node.id]?.testing == true)
                 .help(latencyHelp(node)).accessibilityLabel("测速 \(node.name)，\(store.nodeStatusText(node.id))")
             Menu {
                 Button("编辑节点…") { store.proxyToEdit = node }
                 Button("删除节点…", role: .destructive) { deletingNode = node }
-            } label: { Image(systemName: "ellipsis").frame(width: 18) }
+            } label: { Image(systemName: "ellipsis").frame(width: 22, height: 29) }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(locked)
         }.padding(.horizontal, 15).padding(.vertical, 8)
             .background(selected ? Veyra.accent.opacity(0.08) : .clear)
@@ -476,7 +485,8 @@ struct ProxiesView: View {
                 }
                 Spacer(minLength: 0)
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(locked || (!store.managesSystemProxy && store.profile == nil))
+        }.buttonStyle(VeyraControlStyle(horizontalPadding: 4))
+            .disabled(locked || (!store.managesSystemProxy && store.profile == nil))
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -484,18 +494,17 @@ struct ProxiesView: View {
         let result = store.nodeTests[node.id].flatMap { $0.testedProxy == node ? $0 : nil }
         let text = store.nodeStatusText(node.id)
         let succeeded = result?.milliseconds != nil
-        let color: Color = succeeded ? .green : (result?.message == nil || text == "已取消" ? .secondary : .orange)
+        let color: Color = succeeded ? .green : (result?.message == nil || text == "已取消" ? Veyra.accent : .orange)
         return HStack(spacing: 5) {
             if result?.testing == true { ProgressView().controlSize(.mini) }
             else {
                 Image(systemName: succeeded ? "checkmark.circle.fill" : (color == .orange ? "exclamationmark.circle" : "speedometer"))
                     .foregroundStyle(color)
             }
-            Text(text == "未测试" ? "测速" : (succeeded ? "可用 · \(text)" : text))
-                .monospacedDigit().lineLimit(1).foregroundStyle(.secondary)
-        }.font(Veyra.caption)
-            .padding(.horizontal, 9).padding(.vertical, 5)
-            .background(color.opacity(0.10), in: Capsule())
+            Text(text == "未测试" ? "测速" : text)
+                .monospacedDigit().lineLimit(1)
+                .foregroundStyle(text == "未测试" ? Color.primary : Color.secondary)
+        }.font(Veyra.body.weight(.medium)).frame(minWidth: 63)
     }
 
     private func latencyHelp(_ node: ProxyEndpoint) -> String {

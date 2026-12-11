@@ -21,6 +21,10 @@ public enum PolicyMatcher {
                 if let domain, let suffix = PolicySyntax.domain(rule.match.value, suffix: true) {
                     matched = PolicySyntax.isWithin(domain, zone: suffix)
                 } else { matched = false }
+            case .domainWildcard:
+                if let domain, let pattern = PolicySyntax.domainWildcard(rule.match.value) {
+                    matched = PolicySyntax.wildcardMatches(domain, pattern: pattern)
+                } else { matched = false }
             case .application:
                 matched = application != nil && application == PolicySyntax.application(rule.match.value)
             case .ipCIDR:

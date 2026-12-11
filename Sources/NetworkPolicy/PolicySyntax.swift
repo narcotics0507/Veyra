@@ -47,6 +47,45 @@ enum PolicySyntax {
         return domain(value)
     }
 
+    static func domainWildcard(_ value: String) -> String? {
+        guard isSafeText(value, maximum: 254), value.contains("*") || value.contains("?") else { return nil }
+        var pattern = value.lowercased()
+        if pattern.hasSuffix(".") { pattern.removeLast() }
+        guard pattern.utf8.count <= 253 else { return nil }
+        let labels = pattern.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.allSatisfy({ label in
+            let bytes = label.utf8
+            return !bytes.isEmpty && bytes.count <= 63 && bytes.first != 45 && bytes.last != 45 &&
+                bytes.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || [42, 45, 63].contains($0) }
+        }) else { return nil }
+        return pattern
+    }
+
+    static func wildcardMatches(_ host: String, pattern: String) -> Bool {
+        let hostBytes = Array(host.utf8), patternBytes = Array(pattern.utf8)
+        var hostIndex = 0, patternIndex = 0
+        var lastStar: Int?
+        var starEnd = 0
+        while hostIndex < hostBytes.count {
+            if patternIndex < patternBytes.count && patternBytes[patternIndex] == 42 {
+                lastStar = patternIndex
+                patternIndex += 1
+                starEnd = hostIndex
+            } else if patternIndex < patternBytes.count &&
+                        (patternBytes[patternIndex] == 63 || patternBytes[patternIndex] == hostBytes[hostIndex]) {
+                hostIndex += 1
+                patternIndex += 1
+            } else if let lastStar {
+                starEnd += 1
+                hostIndex = starEnd
+                patternIndex = lastStar + 1
+            } else {
+                return false
+            }
+        }
+        return patternBytes[patternIndex...].allSatisfy { $0 == 42 }
+    }
+
     static func application(_ value: String) -> String? {
         guard isSafeText(value, maximum: 255), value.contains("."),
               !value.hasSuffix("."), !value.hasPrefix("."),
@@ -86,6 +125,8 @@ enum PolicySyntax {
             guard let parsed = domain(match.value) else { return nil }; value = parsed
         case .domainSuffix:
             guard let parsed = domain(match.value, suffix: true) else { return nil }; value = parsed
+        case .domainWildcard:
+            guard let parsed = domainWildcard(match.value) else { return nil }; value = parsed
         case .application:
             guard let parsed = application(match.value) else { return nil }
             value = match.applicationBundlePath.flatMap(applicationBundlePath) ?? parsed

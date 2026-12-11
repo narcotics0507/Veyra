@@ -381,6 +381,7 @@ public enum ConfigurationCompiler {
         switch rule.match.kind {
         case .domain: parts.append("DOMAIN," + PolicySyntax.domain(rule.match.value)!)
         case .domainSuffix: parts.append("DOMAIN-SUFFIX," + PolicySyntax.domain(rule.match.value, suffix: true)!)
+        case .domainWildcard: parts.append("DOMAIN-WILDCARD," + PolicySyntax.domainWildcard(rule.match.value)!)
         case .ipCIDR:
             let network = IPNetwork(rule.match.value)!
             parts.append((network.address.bytes.count == 4 ? "IP-CIDR," : "IP-CIDR6,") + network.text)
@@ -417,6 +418,10 @@ public enum ConfigurationCompiler {
         switch rule.match.kind {
         case .domain: domain = PolicySyntax.domain(rule.match.value)!
         case .domainSuffix: domain = PolicySyntax.domain(rule.match.value, suffix: true)!
+        case .domainWildcard:
+            let suffix = PolicySyntax.domainWildcard(rule.match.value)!.split(separator: ".").reversed()
+                .prefix { !$0.contains("*") && !$0.contains("?") }.reversed().joined(separator: ".")
+            domain = suffix.isEmpty ? "." : suffix
         case .all: domain = "."
         case .application, .ipCIDR:
             throw CompilerError.unsupported("规则“\(rule.name)”按应用或目标 IP 选择 DNS，无法无损编译为域名分区。")
@@ -431,7 +436,7 @@ public enum ConfigurationCompiler {
         guard covering?.1 == id else {
             throw CompilerError.unsupported("规则“\(rule.name)”的 DNS 引用与显式域名分区不一致，不能静默忽略引用或扩大作用范围。")
         }
-        if rule.match.kind == .domainSuffix || rule.match.kind == .all {
+        if [.domainSuffix, .domainWildcard, .all].contains(rule.match.kind) {
             let conflictingZones = zones.filter { $0.1 != id && PolicySyntax.isWithin($0.0, zone: domain) }
             for (zone, zonePolicyID) in conflictingZones {
                 // A DNS zone covers its entire subtree. An exact route exception cannot

@@ -215,6 +215,7 @@ private struct ValidationCollector {
                 switch rule.match.kind {
                 case .domain: requirement = "完整域名（ASCII 或显式 Punycode）"
                 case .domainSuffix: requirement = "域名后缀，不支持通配符；可使用单个前导点"
+                case .domainWildcard: requirement = "域名通配符，例如 *.example.com 或 api?.example.com"
                 case .application: requirement = "应用 bundle identifier（例如 com.apple.Safari），不是进程名或路径"
                 case .ipCIDR: requirement = "合法 IPv4/IPv6 CIDR，例如 10.0.0.0/8 或 2001:db8::/32"
                 case .all: requirement = "空字符串或 *；全部匹配不能附带其他匹配值"

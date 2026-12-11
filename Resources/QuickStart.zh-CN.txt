@@ -1,4 +1,4 @@
-Veyra 0.6.11 使用说明
+Veyra 0.6.12 使用说明
 Apple Silicon / macOS 14+ 本地测试版
 
 安装与连接
@@ -11,6 +11,8 @@ Apple Silicon / macOS 14+ 本地测试版
    代理端口持续冲突时，可确认暂用空闲端口。
    识别出占用进程后可选择强制结束，或重新检测。强制结束会断开该进程的连接。
 6. 在「规则」先点应用、域名或 IP 地址，再添加该类型的规则。单个 IP 地址和 IP 网段都可以填写。
+   域名通配符支持 * 和 ?。例如 *.example.com 匹配各级子域名。
+   IPv4 可填写 192.168.0.0 或 192.168.0.*，保存为 192.168.0.0/24；也可填写显式前缀。
    未命中规则的连接使用全局默认出口。
 
 应用全流量
@@ -93,7 +95,7 @@ AnyTLS 会话检查间隔 / 超时的 0–5 秒值由固定内核实际按 30 �
 Veyra 自己的 JSON 配置放在「设置 → 数据与诊断 → 配置备份」。恢复备份会替换
 保存的场景、规则、DNS 和节点设置。规则列表用绿色标记直连、蓝色标记代理、红色标记阻止。
 
-首批支持 DOMAIN、DOMAIN-SUFFIX、IP-CIDR / IP-CIDR6、单端口 DST-PORT、
+支持 DOMAIN、DOMAIN-SUFFIX、DOMAIN-WILDCARD、IP-CIDR / IP-CIDR6、单端口 DST-PORT、
 NETWORK TCP/UDP、MATCH，以及 DIRECT / REJECT / 有效节点目标。
 IP 规则保留源 no-resolve 含义；本地模拟器不联网解析，实际解析由内核执行。
 不会照搬源 TUN、系统代理、DNS、控制接口，或自动下载提供器及其引用文件。

@@ -32,6 +32,10 @@ struct RuleEditor: View {
         value.name = value.name.trimmingCharacters(in: .whitespacesAndNewlines)
         value.match.value = value.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.match.kind == .ipCIDR { value.match.value = Self.ipRange(value.match.value) }
+        if category == .domain {
+            if hasDomainWildcard { value.match.kind = .domainWildcard }
+            else if value.match.kind == .domainWildcard { value.match.kind = .domainSuffix }
+        }
         if value.name.isEmpty { value.name = suggestedName }
         value.match.destinationPort = Int(port)
         value.priority = Int(priority) ?? -1
@@ -70,10 +74,18 @@ struct RuleEditor: View {
     }
 
     private var category: RuleTarget { RuleTarget(rule.match.kind) }
+    private var hasDomainWildcard: Bool { rule.match.value.contains("*") || rule.match.value.contains("?") }
 
     static func ipRange(_ input: String) -> String {
-        if IPv4Address(input) != nil { return input + "/32" }
+        if IPv4Address(input) != nil { return input + (input.hasSuffix(".0") ? "/24" : "/32") }
         if IPv6Address(input) != nil { return input + "/128" }
+        let octets = input.split(separator: ".", omittingEmptySubsequences: false)
+        if octets.count == 4, let wildcard = octets.firstIndex(of: "*"),
+           octets[wildcard...].allSatisfy({ $0 == "*" }) {
+            let address = (octets[..<wildcard].map(String.init) +
+                           Array(repeating: "0", count: 4 - wildcard)).joined(separator: ".")
+            if IPv4Address(address) != nil { return "\(address)/\(wildcard * 8)" }
+        }
         return input
     }
 
@@ -101,15 +113,24 @@ struct RuleEditor: View {
                             }
                         }.buttonStyle(.borderless)
                     case .domain:
-                        TextField("网站域名", text: $rule.match.value, prompt: Text("example.com"))
+                        TextField("网站域名", text: $rule.match.value, prompt: Text("example.com 或 *.example.com"))
                             .focused($focus, equals: .match)
-                        Toggle("包含子域名", isOn: Binding(get: { rule.match.kind == .domainSuffix }, set: {
-                            rule.match.kind = $0 ? .domainSuffix : .domain
-                        }))
+                        if hasDomainWildcard {
+                            FieldCaption(text: "按通配符匹配。* 代表任意数量的字符，? 代表一个字符。")
+                        } else {
+                            Toggle("包含子域名", isOn: Binding(get: { rule.match.kind != .domain }, set: {
+                                rule.match.kind = $0 ? .domainSuffix : .domain
+                            }))
+                        }
                         EditorFieldMessage(message: rule.match.value.isEmpty ? nil : issue(".match"))
                     case .ip:
-                        TextField("IP 地址或网段", text: $rule.match.value, prompt: Text("8.8.8.8 或 192.168.1.0/24"))
+                        TextField("IP 地址或网段", text: $rule.match.value, prompt: Text("192.168.0.0 或 192.168.0.*"))
                             .focused($focus, equals: .match)
+                        let input = rule.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let range = Self.ipRange(input)
+                        if (input.hasSuffix(".0") || input.contains("*")) && range != input {
+                            FieldCaption(text: "将匹配整个 \(range) 网段。")
+                        }
                         EditorFieldMessage(message: rule.match.value.isEmpty ? nil : issue(".match"))
                     case .other:
                         FieldCaption(text: "默认匹配所有连接。可以在更多选项里限定端口和协议。")

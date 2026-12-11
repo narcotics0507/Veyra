@@ -127,7 +127,7 @@ struct MonitorPresentation {
         return switch type {
         case "match": "默认规则"
         case "processpathregex", "process-path-regex", "processname", "processpath": "应用规则"
-        case "domain", "domainsuffix", "domainkeyword", "domainregex": "域名规则"
+        case "domain", "domainsuffix", "domainwildcard", "domainkeyword", "domainregex": "域名规则"
         case "ipcidr", "ipcidr6", "geoip": "IP 规则"
         case "and", "or", "not": "组合规则"
         case "": "未报告"

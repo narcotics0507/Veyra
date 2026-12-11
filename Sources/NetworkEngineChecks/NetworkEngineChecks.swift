@@ -197,7 +197,11 @@ struct NetworkEngineChecks {
         let profile = NetworkProfile(name: "real-loopback-checks", rules: [
             RoutingRule(name: "DIRECT fixture", priority: 10, match: RuleMatch(kind: .domain, value: "direct.route.test", transport: .tcp), action: .direct),
             RoutingRule(name: "PROXY authenticated fixture", priority: 20, match: RuleMatch(kind: .domain, value: "proxy.route.test", transport: .tcp), action: .proxy, proxyID: proxy.id),
-            RoutingRule(name: "BLOCK fixture", priority: 30, match: RuleMatch(kind: .domain, value: "blocked.route.test", transport: .tcp), action: .block)
+            RoutingRule(name: "BLOCK fixture", priority: 30, match: RuleMatch(kind: .domain, value: "blocked.route.test", transport: .tcp), action: .block),
+            RoutingRule(name: "Wildcard BLOCK fixture", priority: 40,
+                        match: RuleMatch(kind: .domainWildcard, value: "*.wildcard.route.test"), action: .block),
+            RoutingRule(name: "Single character BLOCK fixture", priority: 50,
+                        match: RuleMatch(kind: .domainWildcard, value: "api?.pattern.route.test"), action: .block)
         ], dnsPolicies: [
             policy(".", .internalOnly), policy("high.ttl.test"), policy("low.ttl.test"),
             policy("terminalnx.test"), policy("terminalsf.test"), policy("fallback.test"),
@@ -479,6 +483,22 @@ struct NetworkEngineChecks {
                 guard error.description.contains("Mixed SOCKS connect rejected") || error.description.contains("receive exact frame") else { throw error }
             }
             try require(http.count(containing: "block-" + nonce) == 0 && socks.snapshot().count == upstreamBeforeBlock, "BLOCK contacted origin or upstream")
+        }
+        suite.test("native wildcard matches subdomains and a single character without including the parent domain") {
+            for host in ["one.wildcard.route.test", "two.one.wildcard.route.test", "api4.pattern.route.test"] {
+                do {
+                    let response = try mixedHTTP(port: selected.mixedPort, domain: host, destinationPort: origin.port, path: "wildcard-block-" + nonce)
+                    try require(response.isEmpty, "Wildcard did not reject \(host)")
+                } catch let error as CheckFailure {
+                    guard error.description.contains("Mixed SOCKS connect rejected") || error.description.contains("receive exact frame") else { throw error }
+                }
+            }
+            for host in ["wildcard.route.test", "otherwildcard.route.test", "api44.pattern.route.test"] {
+                let response = try mixedHTTP(port: selected.mixedPort, domain: host, destinationPort: origin.port, path: "wildcard-direct-" + nonce)
+                try require(response.contains("origin-" + nonce), "Wildcard incorrectly rejected \(host)")
+            }
+            try require(http.count(containing: "wildcard-block-" + nonce) == 0 &&
+                        http.count(containing: "wildcard-direct-" + nonce) == 3, "Unexpected origin connections for wildcard rules")
         }
     }
 

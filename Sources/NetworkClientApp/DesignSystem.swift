@@ -61,11 +61,58 @@ struct VeyraMark: View {
     }
 }
 
+/// The label stays compact while the whole control responds to hover and press.
+struct VeyraControlStyle: ButtonStyle {
+    enum Appearance { case quiet, outlined, selected }
+    var appearance: Appearance = .quiet
+    var height: CGFloat = 30
+    var horizontalPadding: CGFloat = 9
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(configuration: configuration, appearance: appearance, height: height, horizontalPadding: horizontalPadding)
+    }
+
+    private struct Surface: View {
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hovered = false
+        let configuration: Configuration
+        let appearance: Appearance
+        let height: CGFloat
+        let horizontalPadding: CGFloat
+
+        private var fill: Color {
+            if appearance == .selected {
+                return Veyra.accent.opacity(configuration.isPressed ? 0.23 : (hovered && isEnabled ? 0.17 : 0.12))
+            }
+            if configuration.isPressed { return Color.primary.opacity(0.11) }
+            if hovered && isEnabled { return Color.primary.opacity(0.065) }
+            return appearance == .outlined ? Color.primary.opacity(0.035) : .clear
+        }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+            configuration.label
+                .padding(.horizontal, horizontalPadding)
+                .frame(minHeight: height)
+                .background(fill, in: shape)
+                .overlay { if appearance == .outlined { shape.strokeBorder(Veyra.separator, lineWidth: 0.5) } }
+                .opacity(isEnabled ? 1 : 0.48)
+                .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
+                .contentShape(Rectangle())
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
+                .onHover { hovered = $0 }
+        }
+    }
+}
+
 extension MatchKind {
     var title: String {
         switch self {
         case .domain: "精确域名"
         case .domainSuffix: "域名及子域"
+        case .domainWildcard: "域名通配符"
         case .application: "应用"
         case .ipCIDR: "IP 网段"
         case .all: "所有连接"
@@ -73,7 +120,7 @@ extension MatchKind {
     }
     var icon: String {
         switch self {
-        case .domain, .domainSuffix: "globe"
+        case .domain, .domainSuffix, .domainWildcard: "globe"
         case .application: "app.dashed"
         case .ipCIDR: "network"
         case .all: "arrow.triangle.branch"

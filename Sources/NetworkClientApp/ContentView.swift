@@ -198,13 +198,9 @@ struct ContentView: View {
                 Image(systemName: section.icon).font(.system(size: 14)).frame(width: 20)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
             .foregroundStyle(selected ? Veyra.accent : Color.primary)
-            .background(selected ? Veyra.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(VeyraControlStyle(appearance: selected ? .selected : .quiet, height: 31, horizontalPadding: 10))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(store.needsSetup && section != .overview)
     }

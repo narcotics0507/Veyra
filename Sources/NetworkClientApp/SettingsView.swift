@@ -54,10 +54,10 @@ struct SettingsView: View {
     private func settingsTab(_ title: String, icon: String, tag: String) -> some View {
         Button { tab = tag } label: {
             Label(title, systemImage: icon)
-                .lineLimit(1).padding(.horizontal, 10).padding(.vertical, 6)
+                .lineLimit(1)
                 .foregroundStyle(tab == tag ? Veyra.accent : Color.primary)
-                .background(tab == tag ? Veyra.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-        }.buttonStyle(.plain).accessibilityAddTraits(tab == tag ? .isSelected : [])
+        }.buttonStyle(VeyraControlStyle(appearance: tab == tag ? .selected : .quiet, height: 32, horizontalPadding: 11))
+            .accessibilityAddTraits(tab == tag ? .isSelected : [])
     }
 
     private var general: some View {
@@ -74,6 +74,7 @@ struct SettingsView: View {
                     Text(store.automationStatusText).font(Veyra.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("管理自动化") { store.section = .automation }
+                        .buttonStyle(VeyraControlStyle(appearance: .outlined))
                 }
             }
             Section("使用范围") {

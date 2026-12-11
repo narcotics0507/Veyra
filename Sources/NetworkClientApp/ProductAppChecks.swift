@@ -23,6 +23,7 @@ enum ProductAppChecks {
         try checks.check(trafficGroups == 5, "memory-only traffic history passes all five edge-case groups")
         try checkWiFiAutomationAndSupportLog(root: root, checks: &checks)
         try checkOfficeWiFiAndRuleTargets(root: root, checks: &checks)
+        try checkDomainWildcardRules(root: root, checks: &checks)
         try checkMonitoringPresentation(root: root, checks: &checks)
         try await checkReleaseUpdates(checks: &checks)
         try checkFirstRunAndDrafts(root: root, checks: &checks)
@@ -213,13 +214,47 @@ enum ProductAppChecks {
         }
         let disconnected = AutomationMatcher.select(rules: fromDisk, profiles: [office, away], facts: .init(interface: .offline))
         try checks.check(disconnected.profileID == nil, "a disconnected Mac holds its scene")
-        try checks.check(RuleTarget(.domain) == .domain && RuleTarget(.domainSuffix) == .domain &&
+        try checks.check(RuleTarget(.domain) == .domain && RuleTarget(.domainSuffix) == .domain && RuleTarget(.domainWildcard) == .domain &&
                          RuleTarget(.application) == .application && RuleTarget(.ipCIDR) == .ip,
                          "the rule categories group exact domains and suffix rules while keeping app and IP entries distinct")
         try checks.check(RuleEditor.ipRange("192.0.2.8") == "192.0.2.8/32" &&
                          RuleEditor.ipRange("2001:db8::7") == "2001:db8::7/128" &&
                          RuleEditor.ipRange("192.0.2.0/24") == "192.0.2.0/24",
                          "single IPs compile as one-host ranges while explicit ranges retain their prefix")
+        try checks.check(RuleEditor.ipRange("192.168.0.0") == "192.168.0.0/24" &&
+                         RuleEditor.ipRange("192.168.0.*") == "192.168.0.0/24" &&
+                         RuleEditor.ipRange("192.168.*.*") == "192.168.0.0/16" &&
+                         RuleEditor.ipRange("192.168.0.0/32") == "192.168.0.0/32" &&
+                         RuleEditor.ipRange("192.*.0.*") == "192.*.0.*",
+                         "IPv4 network shorthand expands to CIDR, keeps explicit masks and rejects non-contiguous wildcards")
+    }
+
+    private static func checkDomainWildcardRules(root: URL, checks: inout Assertions) throws {
+        let rule = RoutingRule(name: "Subdomains only", priority: 10,
+                               match: .init(kind: .domainWildcard, value: "*.Example.Com."), action: .block)
+        let numbered = RoutingRule(name: "One character", priority: 20,
+                                   match: .init(kind: .domainWildcard, value: "api?.other.test"), action: .block)
+        let profile = NetworkProfile(name: "Wildcards", rules: [rule, numbered])
+        let compiled = try ConfigurationCompiler.compile(profile: profile, proxies: [])
+        try checks.check(compiled.mihomo.contains("DOMAIN-WILDCARD,*.example.com,REJECT") &&
+                         compiled.mihomo.contains("DOMAIN-WILDCARD,api?.other.test,REJECT"),
+                         "compiler normalizes wildcard patterns and emits native routing rules")
+        for (host, shouldBlock) in [("www.example.com", true), ("node.eu.example.com", true), ("example.com", false),
+                                    ("nonexample.com", false), ("api7.other.test", true), ("api77.other.test", false)] {
+            try checks.check((PolicyMatcher.evaluate(request: .init(domain: host), profile: profile).action == .block) == shouldBlock,
+                             "local wildcard matching agrees with the configured target for \(host)")
+        }
+        let fixture = makeStore("wildcard-rules", root: root, vault: MemoryVault(),
+                                initial: .init(profiles: [NetworkProfile(id: profile.id, name: profile.name)], selectedProfileID: profile.id))
+        try checks.check(fixture.saveRule(rule) &&
+                         (try ConfigurationStore(url: fixture.configurationStore.url).load()?.profiles.first?.rules.first?.match) == rule.match,
+                         "wildcard rule saves and loads through the normal workspace")
+        var invalid = rule
+        invalid.match.value = "*.example.com,REJECT"
+        try checks.check(!fixture.saveRule(invalid), "wildcard validation rejects rule delimiters")
+        let imported = try ClashMigrationParser.preview(text: "rules: ['DOMAIN-WILDCARD,*.example.invalid,DIRECT', 'MATCH,DIRECT']")
+        try checks.check(imported.rules.first?.match?.kind == .domainWildcard && imported.rules.first?.issue == nil,
+                         "Clash migration preserves wildcard routing")
     }
 
     private static func checkSubscriptionInputBoundary(root: URL, checks: inout Assertions) async throws {
