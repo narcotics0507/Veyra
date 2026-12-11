@@ -76,6 +76,8 @@ public struct RuleMatch: Codable, Equatable, Hashable, Sendable {
     public var noResolve: Bool?
     public var applicationBundlePath: String?
 
+    public var isUnconditional: Bool { kind == .all && destinationPort == nil && transport == .any }
+
     public init(kind: MatchKind = .domainSuffix, value: String, destinationPort: Int? = nil, transport: TrafficProtocol = .any, noResolve: Bool? = nil, applicationBundlePath: String? = nil) {
         self.kind = kind
         self.value = value

@@ -8,14 +8,6 @@ struct NetworkClientApp: App {
     @StateObject private var scenePresentation: AppScenePresentation
     private var store: AppStore { scenePresentation.store }
 
-    private static let menuBarIcon: NSImage? = {
-        guard let url = Bundle.main.url(forResource: "VeyraMenuBarTemplate", withExtension: "png"),
-              let image = NSImage(contentsOf: url) else { return nil }
-        image.size = NSSize(width: 16, height: 16)
-        image.isTemplate = true
-        return image
-    }()
-
     init() {
         var checking = CommandLine.arguments.contains("--self-check") || CommandLine.arguments.contains("--product-checks") || CommandLine.arguments.contains("--snapshot-dir") || CommandLine.arguments.contains("--design-previews") || CommandLine.arguments.contains("--quit-runtime-check") || CommandLine.arguments.contains(SystemServiceInspection.argument)
         #if DEBUG
@@ -25,7 +17,14 @@ struct NetworkClientApp: App {
             CommandLine.arguments.contains("--proxybridge-check") || CommandLine.arguments.contains("--sidebar-animation-check") ||
             CommandLine.arguments.contains("--live-policy-check")
         #endif
-        _scenePresentation = StateObject(wrappedValue: AppScenePresentation(store: IsolatedQAWorkspace.makeStoreIfRequested() ?? AppStore(demoMode: checking ? true : nil, managesSystemProxy: !checking)))
+        let isCheck = checking
+        _scenePresentation = StateObject(wrappedValue: AppScenePresentation(
+            store: IsolatedQAWorkspace.makeStoreIfRequested() ?? AppStore(demoMode: isCheck ? true : nil, managesSystemProxy: !isCheck)
+        ) { enabled in
+            if !isCheck, let icon = VeyraIcons.app(proxyEnabled: enabled) {
+                NSApplication.shared.applicationIconImage = icon
+            }
+        })
         DevelopmentChecks.selfCheckIfRequested()
     }
 
@@ -62,6 +61,7 @@ struct NetworkClientApp: App {
         }
         Settings {
             SettingsView().environmentObject(store)
+                .tint(Veyra.accent)
                 .frame(width: 720, height: 610)
                 .preferredColorScheme(scenePresentation.snapshot.appearance == "dark" ? .dark : scenePresentation.snapshot.appearance == "light" ? .light : nil)
         }
@@ -73,7 +73,8 @@ struct NetworkClientApp: App {
         })) {
             VeyraMenuBarContent().environmentObject(store)
         } label: {
-            (Self.menuBarIcon.map { Image(nsImage: $0) } ?? Image(systemName: "point.3.connected.trianglepath.dotted"))
+            (VeyraIcons.menuBar(proxyEnabled: scenePresentation.snapshot.systemProxyEnabled).map { Image(nsImage: $0) }
+                ?? Image(systemName: "paperplane"))
                 .renderingMode(.template)
                 .accessibilityLabel("Veyra：\(scenePresentation.snapshot.runtimeTitle)")
         }
@@ -101,42 +102,18 @@ private struct VeyraMenuBarContent: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        Text("Veyra · \(store.runtimeTitle)")
-        Text(store.runtimeSubtitle)
-        Divider()
         Button("显示 Veyra") { openWindow(id: "main"); NSApplication.shared.activate(ignoringOtherApps: true) }
             .keyboardShortcut("0")
-        if store.managesSystemProxy {
-            Toggle("系统代理", isOn: Binding(get: { store.systemProxyEnabled }, set: { store.setSystemProxy($0) }))
-                .disabled(store.connectionActionBusy || (!store.systemProxyEnabled && !store.canStart))
-        } else if store.hasActiveRuntime {
-            Button(store.hasSystemCaptureSession ? "断开并保持保护" : "停止本地代理") { store.stopManagedRuntime() }
-                .disabled(store.runtimeOperation || store.connectionActionBusy)
-            if store.hasUnappliedChanges {
-                Button("应用已保存的更改") { store.startOrApply() }.disabled(store.runtimeOperation || store.connectionActionBusy)
+        Toggle("系统代理", isOn: Binding(get: { store.systemProxyEnabled }, set: { store.setSystemProxy($0) }))
+            .disabled(!store.managesSystemProxy || store.connectionActionBusy || (!store.systemProxyEnabled && !store.canStart))
+        Menu("切换场景") {
+            ForEach(store.configuration.profiles) { profile in
+                Button(profile.name) { store.activateProfile(profile.id) }
             }
-        } else {
-            Button(store.runtimeButtonTitle) { store.startOrApply() }.disabled(!store.canStart || store.connectionActionBusy)
-        }
-        if !store.configuration.profiles.isEmpty {
-            Menu("切换并应用场景") {
-                ForEach(store.configuration.profiles) { profile in
-                    Button(profile.name) { store.activateProfile(profile.id) }
-                        .disabled(store.runtimeOperation || store.isSampleWorkspace)
-                }
-            }
-        }
-        if store.configuration.preferences.manualProfileLockID != nil {
-            Button("解除场景锁定") { store.setManualLock(nil) }
-        }
-        Button("复制本地代理地址") {
-            NSPasteboard.general.clearContents()
-            let listeners = store.usesSystemTunnel ? EngineListenSettings.systemTunnel : store.activeLocalListeners
-            NSPasteboard.general.setString("127.0.0.1:\(listeners.mixedPort)", forType: .string)
-        }
+        }.disabled(store.configuration.profiles.isEmpty || store.connectionActionBusy || store.isSampleWorkspace)
         Divider()
-        SettingsLink { Text("设置…") }
-        Button("退出 Veyra") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+        SettingsLink { Text("设置") }
+        Button("退出") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
@@ -192,7 +169,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let icon = VeyraMark.bundledImage { NSApplication.shared.applicationIconImage = icon }
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }

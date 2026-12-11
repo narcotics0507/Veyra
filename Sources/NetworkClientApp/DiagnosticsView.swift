@@ -27,12 +27,12 @@ struct DiagnosticsView: View {
                     showsRuleCheck.toggle()
                 } label: {
                     Label(showsRuleCheck ? "返回连接" : "规则检查", systemImage: showsRuleCheck ? "arrow.left" : "checkmark.shield")
-                }
+                }.veyraAction()
                 Spacer(minLength: 10)
                 if !showsRuleCheck {
                     SearchField(prompt: "搜索域名、应用或出口", text: $search).frame(maxWidth: 260)
                 }
-            }.controlSize(.small)
+            }.controlSize(.regular)
             if showsRuleCheck {
                 RuleCheckView()
             } else {
@@ -44,9 +44,9 @@ struct DiagnosticsView: View {
                     Spacer()
                     TrafficSampleStatus()
                     Button { store.section = .settings } label: { Image(systemName: "slider.horizontal.3") }
-                        .help("采样设置").accessibilityLabel("采样设置")
+                        .veyraAction(.icon).help("采样设置").accessibilityLabel("采样设置")
                     Button { Task { await store.refreshTraffic() } } label: { Image(systemName: "arrow.clockwise") }
-                        .help("刷新连接").accessibilityLabel("刷新连接").disabled(!store.canSampleTraffic)
+                        .veyraAction(.icon).help("刷新连接").accessibilityLabel("刷新连接").disabled(!store.canSampleTraffic)
                 }.controlSize(.small)
                 Panel(padding: 0) {
                     VStack(spacing: 0) {
@@ -76,7 +76,7 @@ struct DiagnosticsView: View {
                 HStack {
                     Text(store.trafficScopeDescription)
                     Spacer()
-                    if hasFilters { Button("清除筛选") { search = ""; application = nil }.buttonStyle(.link) }
+                    if hasFilters { Button("清除筛选") { search = ""; application = nil }.veyraAction() }
                 }.font(Veyra.caption).foregroundStyle(.secondary)
             }
         }.font(Veyra.body).padding(Veyra.pageGutter)
@@ -154,7 +154,7 @@ private struct ConnectionDetails: View {
                 }.font(Veyra.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 5)
             }
-            HStack { Spacer(); Button("完成") { dismiss() }.keyboardShortcut(.defaultAction) }
+            HStack { Spacer(); Button("完成") { dismiss() }.veyraAction(.primary).keyboardShortcut(.defaultAction) }
         }.textSelection(.enabled).padding(20).frame(width: 440)
     }
 }
@@ -186,7 +186,7 @@ private struct RuleCheckView: View {
                             }
                         }
                         InlineError(message: error)
-                        HStack { Spacer(); Button("检查规则") { check() }.buttonStyle(.borderedProminent) }
+                        HStack { Spacer(); Button("检查规则") { check() }.veyraAction(.primary) }
                     }
                 }
                 if let decision {
@@ -259,15 +259,15 @@ struct ConfigurationPreviewView: View {
                     Button("复制脱敏配置") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(tab == "Mihomo" ? compiled.mihomo : compiled.coreDNS, forType: .string)
-                    }
-                    Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                    }.veyraAction()
+                    Button("完成") { dismiss() }.veyraAction(.primary).keyboardShortcut(.defaultAction)
                 }
             case .failure(let error):
                 VStack(alignment: .leading, spacing: 14) {
                     Label("请先修正配置", systemImage: "exclamationmark.circle").font(.headline)
                     Text(error.localizedDescription).textSelection(.enabled).foregroundStyle(.secondary)
                     Spacer()
-                    HStack { Spacer(); Button("关闭") { dismiss() }.keyboardShortcut(.defaultAction) }
+                    HStack { Spacer(); Button("关闭") { dismiss() }.veyraAction(.primary).keyboardShortcut(.defaultAction) }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }.font(Veyra.body).padding(24).frame(width: 800, height: 650).background(Veyra.canvas)

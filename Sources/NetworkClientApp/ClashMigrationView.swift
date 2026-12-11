@@ -65,17 +65,17 @@ struct ClashMigrationView: View {
                     Menu("更换配置") {
                         Button("选择其他文件…") { chooseFile() }
                         Button("返回粘贴配置") { reset() }
-                    }.fixedSize().disabled(busy)
+                    }.menuStyle(.button).veyraAction().fixedSize().disabled(busy)
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
                 Button("取消") { dirty ? (confirmCancel = true) : cancel() }
-                    .keyboardShortcut(.cancelAction).disabled(busy)
+                    .keyboardShortcut(.cancelAction).veyraAction().disabled(busy)
                 Button(preview == nil ? "预览规则" : "导入到新场景") {
                     preview == nil ? parse(input) : commit(issues: issues)
-                }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                }.veyraAction(.primary).keyboardShortcut(.defaultAction)
                     .disabled(preview == nil ? input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isReadOnly : !canCommit(issues: issues))
-            }.padding(18)
+            }.padding(18).background(.regularMaterial)
         }
         .font(Veyra.body).frame(width: 760, height: 780).background(Veyra.canvas)
         .interactiveDismissDisabled(dirty || busy)
@@ -108,7 +108,7 @@ struct ClashMigrationView: View {
                             .font(Veyra.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("选择文件…") { chooseFile() }
+                    Button("选择文件…") { chooseFile() }.veyraAction()
                 }
                 TextEditor(text: $input).font(.system(size: 12, design: .monospaced))
                     .frame(minHeight: 230).scrollContentBackground(.hidden).autocorrectionDisabled()
@@ -178,8 +178,7 @@ struct ClashMigrationView: View {
                         }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 290)
                         Spacer()
                         if !skippable.isEmpty {
-                            Button("跳过无法导入的 \(skippable.count) 条…") { skipConfirmation = Set(skippable.keys) }
-                                .controlSize(.small)
+                            Button("跳过无法导入的 \(skippable.count) 条…") { skipConfirmation = Set(skippable.keys) }.veyraAction()
                         }
                     }
                     if shownRules.isEmpty {
@@ -210,7 +209,7 @@ struct ClashMigrationView: View {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(preview.safeDiagnosticText + "\nreview.excluded=\(review.excludedRuleIDs.count)\nreview.blocked=\(issues.count)", forType: .string)
                             copied = true
-                        }
+                        }.veyraAction()
                     }.font(Veyra.caption).foregroundStyle(.secondary)
                 }
             }.padding(22)

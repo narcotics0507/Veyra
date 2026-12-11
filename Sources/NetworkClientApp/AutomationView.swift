@@ -25,7 +25,7 @@ struct AutomationView: View {
                         if let locked = store.configuration.preferences.manualProfileLockID {
                             Text("固定在 \(store.configuration.profiles.first { $0.id == locked }?.name ?? "当前场景")")
                                 .foregroundStyle(.secondary)
-                            Button("恢复自动切换") { store.setManualLock(nil) }.disabled(store.isReadOnly)
+                            Button("恢复自动切换") { store.setManualLock(nil) }.veyraAction().disabled(store.isReadOnly)
                         } else if let profile = store.appliedProfile ?? store.profile {
                             Text("当前场景 \(profile.name)").foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -42,14 +42,14 @@ struct AutomationView: View {
                         }
                         Spacer(minLength: 8)
                         Button("设置办公 Wi-Fi…") { showsOfficeSettings = true }
-                            .buttonStyle(.borderedProminent).controlSize(.small).disabled(store.isReadOnly)
+                            .veyraAction(.primary).controlSize(.regular).disabled(store.isReadOnly)
                     }
                 }
             }
             HStack {
                 Text("什么时候切换").fontWeight(.semibold)
                 Spacer()
-                Button { addAutomation() } label: { Label("自定义规则", systemImage: "plus") }
+                Button { addAutomation() } label: { Label("自定义规则", systemImage: "plus") }.veyraAction()
                     .disabled(store.isReadOnly || store.configuration.profiles.isEmpty).controlSize(.small)
             }
             if store.configuration.automations.isEmpty {
@@ -131,7 +131,7 @@ struct AutomationView: View {
                 }
             }.frame(width: 200).disabled(store.isReadOnly).controlSize(.small)
             if rule.requiresReview || rule.conditions == nil {
-                Button(usesWiFi(rule) ? "设置 Wi-Fi…" : "设置条件…") { editing = rule }.disabled(store.isReadOnly)
+                Button(usesWiFi(rule) ? "设置 Wi-Fi…" : "设置条件…") { editing = rule }.veyraAction().disabled(store.isReadOnly)
             }
             Toggle("启用 \(rule.name)", isOn: Binding(get: { rule.enabled }, set: { value in var draft = rule; draft.enabled = value; _ = store.saveAutomation(draft) }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(store.isReadOnly || rule.requiresReview)
@@ -139,7 +139,7 @@ struct AutomationView: View {
                 Button("编辑条件…") { editing = rule }
                 Button("删除自动化…", role: .destructive) { deleting = rule }
             } label: { Image(systemName: "ellipsis").frame(width: 20, height: 20) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(store.isReadOnly)
+                .menuStyle(.button).menuIndicator(.hidden).veyraAction(.icon).fixedSize().disabled(store.isReadOnly)
         }.padding(12).font(Veyra.body)
     }
     private func matchStatus(_ rule: AutomationRule) -> String {
@@ -203,7 +203,7 @@ private struct OfficeWiFiEditor: View {
                             dismiss()
                             store.section = .profiles
                             store.newProfile()
-                        }
+                        }.veyraAction()
                     }
                 }
             }.formStyle(.grouped).autocorrectionDisabled()
@@ -290,7 +290,7 @@ struct AutomationEditor: View {
                                     Text("网络接口类型").tag("interface")
                                     Text("地址可达").tag("reachable")
                                 }
-                                Button { conditions.removeAll { $0.id == condition.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("删除条件")
+                                Button { conditions.removeAll { $0.id == condition.id } } label: { Image(systemName: "minus.circle") }.veyraAction(.icon).accessibilityLabel("删除条件")
                             }
                             switch condition.kind {
                             case "ssid", "otherSSID":
@@ -299,7 +299,7 @@ struct AutomationEditor: View {
                                 if condition.kind == "otherSSID" {
                                     FieldCaption(text: "连到其他 Wi-Fi 才切换。断网或读取失败时保留当前场景。")
                                     if let office = store.officeWiFiName, !office.isEmpty {
-                                        Button("使用办公 Wi-Fi「\(office)」") { condition.value = office }
+                                        Button("使用办公 Wi-Fi「\(office)」") { condition.value = office }.veyraAction()
                                     }
                                 }
                                 WiFiPermissionControl { condition.value = $0 }
@@ -317,7 +317,7 @@ struct AutomationEditor: View {
                             }
                         }.padding(.vertical, 5)
                     }
-                    Button { conditions.append(ConditionDraft()) } label: { Label("添加条件", systemImage: "plus") }.buttonStyle(.link)
+                    Button { conditions.append(ConditionDraft()) } label: { Label("添加条件", systemImage: "plus") }.veyraAction()
                 }
                 Section {
                     DisclosureGroup("高级选项") {
@@ -401,14 +401,14 @@ private struct WiFiPermissionControl: View {
                 Button("允许读取 Wi-Fi…") {
                     useAfterAuthorization = choose != nil
                     store.requestWiFiPermission()
-                }.buttonStyle(.borderedProminent)
+                }.veyraAction(.primary)
             case .allowed:
                 if let choose {
                     Text(store.wifiObservation.name.map { "当前 Wi-Fi \($0)" } ?? "已授权 · 暂未读到 Wi-Fi")
                         .foregroundStyle(.secondary)
                     Button("使用当前 Wi-Fi") {
                         if let name = store.refreshWiFiInAutomation().name { choose(name) }
-                    }.buttonStyle(.bordered).disabled(store.wifiObservation.name == nil)
+                    }.veyraAction().disabled(store.wifiObservation.name == nil)
                 } else {
                     Text("Wi-Fi 名称读取已授权")
                 }
@@ -418,7 +418,7 @@ private struct WiFiPermissionControl: View {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
                         NSWorkspace.shared.open(url)
                     }
-                }.buttonStyle(.bordered)
+                }.veyraAction()
             case .restricted:
                 Text("系统限制了 Wi-Fi 名称读取")
             }

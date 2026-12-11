@@ -26,14 +26,6 @@ if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
     printf 'Only native darwin-arm64 packaging is verified; Intel manifest entries are not verified.\n' >&2
     exit 1
 fi
-APP_ICON="$ROOT/Resources/VeyraAppIcon.png"
-MENU_ICON="$ROOT/Resources/VeyraMenuBarIcon.png"
-for ICON in "$APP_ICON" "$MENU_ICON"; do
-    if [[ ! -f "$ICON" || ! -s "$ICON" ]]; then
-        printf 'Missing or empty icon source: %s\n' "$ICON" >&2
-        exit 1
-    fi
-done
 if [[ "${2:-}" == "--fetch-engines" ]]; then
     bash "$ROOT/Scripts/fetch-engines.sh"
 fi
@@ -71,11 +63,7 @@ if [[ -n "${VEYRA_GITHUB_REPOSITORY:-}" || -n "${VEYRA_UPDATE_PUBLIC_KEY:-}" ]];
     /usr/bin/plutil -insert VeyraUpdatePublicKey -string "$VEYRA_UPDATE_PUBLIC_KEY" "$NEW_APP/Contents/Info.plist"
 fi
 cp "$ROOT/Resources/QuickStart.zh-CN.txt" "$NEW_APP/Contents/Resources/QuickStart.zh-CN.txt"
-# Build the Dock iconset and a 2x menu bar template from the source PNGs.
-swift "$ROOT/Scripts/GenerateIcon.swift" "$APP_ICON" "$MENU_ICON" \
-    "$STAGE/AppIcon.iconset" "$NEW_APP/Contents/Resources/VeyraMenuBarTemplate.png"
-icon_file=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$NEW_APP/Contents/Info.plist")
-/usr/bin/iconutil -c icns "$STAGE/AppIcon.iconset" -o "$NEW_APP/Contents/Resources/$icon_file"
+bash "$ROOT/Scripts/build-icons.sh" "$STAGE" "$NEW_APP/Contents/Resources"
 if [[ -f "$ROOT/LicenseTexts/GPL-3.0/COPYING" ]]; then
     cp "$ROOT/LicenseTexts/GPL-3.0/COPYING" "$NEW_APP/Contents/Resources/COPYING"
 fi

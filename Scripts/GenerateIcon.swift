@@ -38,20 +38,20 @@ func exportPNG(from source: CGImageSource, pixels: Int, to url: URL) throws {
 
 func generateIcons() throws {
     let arguments = CommandLine.arguments
-    guard arguments.count == 5 else {
-        throw IconError("Usage: swift Scripts/GenerateIcon.swift <app.png> <menu.png> <AppIcon.iconset> <template.png>")
+    guard (3...4).contains(arguments.count) else {
+        throw IconError("Usage: swift Scripts/GenerateIcon.swift <app.png> <AppIcon.iconset> [small-icon.png]")
     }
     let app = try readPNG(arguments[1])
-    let menu = try readPNG(arguments[2])
-    let directory = URL(fileURLWithPath: arguments[3], isDirectory: true)
+    let small = arguments.count == 4 ? try readPNG(arguments[3]) : app
+    let directory = URL(fileURLWithPath: arguments[2], isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
     for points in [16, 32, 128, 256, 512] {
+        let source = points <= 32 ? small : app
         let name = "icon_\(points)x\(points)"
-        try exportPNG(from: app, pixels: points, to: directory.appendingPathComponent("\(name).png"))
-        try exportPNG(from: app, pixels: points * 2, to: directory.appendingPathComponent("\(name)@2x.png"))
+        try exportPNG(from: source, pixels: points, to: directory.appendingPathComponent("\(name).png"))
+        try exportPNG(from: source, pixels: points * 2, to: directory.appendingPathComponent("\(name)@2x.png"))
     }
-    try exportPNG(from: menu, pixels: 32, to: URL(fileURLWithPath: arguments[4]))
 }
 
 do {

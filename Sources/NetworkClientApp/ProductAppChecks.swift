@@ -15,14 +15,23 @@ enum ProductAppChecks {
         defer { try? FileManager.default.removeItem(at: root) }
         var checks = Assertions()
         if let iconFile = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String {
-            try checks.check(iconFile == "VeyraAppIcon.icns" && VeyraMark.bundledImage?.isValid == true,
+            try checks.check(iconFile == "VeyraAppIcon.icns" && VeyraIcons.app(proxyEnabled: false)?.isValid == true,
                              "the window branding loads the same bundled artwork declared to macOS")
+            try checks.check(VeyraIcons.app(proxyEnabled: true)?.isValid == true &&
+                             VeyraIcons.app(proxyEnabled: true) !== VeyraIcons.app(proxyEnabled: false),
+                             "the system proxy uses a distinct bundled Dock icon")
+            for enabled in [false, true] {
+                let template = VeyraIcons.menuBar(proxyEnabled: enabled)
+                try checks.check(template?.isTemplate == true && template?.size.width == 18 &&
+                                 template?.representations.count == 2, "each menu state supplies a native 18 pt Retina template")
+            }
         }
         checks.count += try AppScenePresentationChecks.run()
         let trafficGroups = try TrafficHistoryChecks.run()
         try checks.check(trafficGroups == 5, "memory-only traffic history passes all five edge-case groups")
         try checkWiFiAutomationAndSupportLog(root: root, checks: &checks)
         try checkOfficeWiFiAndRuleTargets(root: root, checks: &checks)
+        try checkDefaultRulePlacement(root: root, checks: &checks)
         try checkDomainWildcardRules(root: root, checks: &checks)
         try checkMonitoringPresentation(root: root, checks: &checks)
         try await checkReleaseUpdates(checks: &checks)
@@ -227,6 +236,52 @@ enum ProductAppChecks {
                          RuleEditor.ipRange("192.168.0.0/32") == "192.168.0.0/32" &&
                          RuleEditor.ipRange("192.*.0.*") == "192.*.0.*",
                          "IPv4 network shorthand expands to CIDR, keeps explicit masks and rejects non-contiguous wildcards")
+    }
+
+    private static func checkDefaultRulePlacement(root: URL, checks: inout Assertions) throws {
+        let app = RoutingRule(name: "Existing app", priority: 10, match: .init(kind: .application,
+            value: "org.example.existing", applicationBundlePath: "/Applications/Existing.app"))
+        let domain = RoutingRule(name: "Imported hostname", priority: 11,
+            match: .init(kind: .domainSuffix, value: "example.test"), action: .block)
+        let fallback = RoutingRule(name: "Imported fallback", priority: 12, match: .init(kind: .all, value: "*"))
+        let scene = NetworkProfile(name: "Imported scene", rules: [app, domain, fallback])
+        let store = makeStore("rule-placement", root: root, vault: MemoryVault(),
+                              initial: .init(profiles: [scene], selectedProfileID: scene.id))
+        store.newRule(kind: .application)
+        guard var draft = store.ruleToEdit else { throw CheckFailure(label: "missing application draft") }
+        draft.name = "New app"
+        draft.match = .init(kind: .application, value: "org.example.new", applicationBundlePath: "/Applications/New.app")
+        try checks.check(store.saveRule(draft, placeByDefault: true) &&
+                         store.sortedRules.map(\.id) == [app.id, draft.id, domain.id, fallback.id],
+                         "new application rule precedes imported domain and catch-all even when priorities are consecutive")
+        guard let savedProfile = store.profile else { throw CheckFailure(label: "missing saved scene") }
+        let result = PolicyMatcher.evaluate(request: .init(domain: "api.example.test", application: "org.example.new"), profile: savedProfile)
+        try checks.check(result.ruleID == draft.id && result.action == .direct,
+                         "new application exception hits before a domain rule that would otherwise block it")
+        store.newRule(kind: .domain)
+        guard var domainDraft = store.ruleToEdit else { throw CheckFailure(label: "missing domain draft") }
+        domainDraft.name = "New hostname"
+        domainDraft.match.value = "new.example.invalid"
+        try checks.check(store.saveRule(domainDraft, placeByDefault: true) &&
+                         store.sortedRules.map(\.id) == [app.id, draft.id, domain.id, domainDraft.id, fallback.id],
+                         "ordinary rules are inserted just before an existing catch-all")
+        var manual = RoutingRule(name: "Manual priority", priority: 999, match: .init(kind: .domain, value: "manual.example.invalid"))
+        try checks.check(store.saveRule(manual) && store.sortedRules.last?.priority == 999,
+                         "explicit priority remains available")
+        manual.priority = 1
+        try checks.check(store.saveRule(manual, placeByDefault: true) && store.sortedRules.first?.id == manual.id,
+                         "edits keep the chosen priority without reordering other entries")
+        let priorOrder = store.sortedRules.map(\.id)
+        try checks.check(!store.moveRule(draft.id, relativeTo: fallback.id, after: true, in: UUID()) &&
+                         store.sortedRules.map(\.id) == priorOrder, "a stale drag from a different scene cannot reorder the current scene")
+        try checks.check(store.moveRule(draft.id, relativeTo: fallback.id, after: true, in: scene.id) &&
+                         store.sortedRules.map(\.id) == priorOrder.filter { $0 != draft.id } + [draft.id],
+                         "dropping after a nonadjacent rule moves one item and preserves the others")
+        try checks.check(store.moveRule(draft.id, relativeTo: priorOrder[0], after: false, in: scene.id) &&
+                         store.sortedRules.first?.id == draft.id, "dropping before the first item makes it the first match")
+        let persisted = try ConfigurationStore(url: store.configurationStore.url).load()
+        try checks.check(persisted?.profiles.first?.rules.map(\.id) == store.sortedRules.map(\.id),
+                         "the drag order survives reopening the scene")
     }
 
     private static func checkDomainWildcardRules(root: URL, checks: inout Assertions) throws {

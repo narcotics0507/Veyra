@@ -29,15 +29,15 @@ struct TrafficView: View {
         let groups = groups(for: connections, using: presentation)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("会话流量").font(.headline)
+                Text("会话流量").font(.title3.weight(.semibold))
                 Spacer()
                 TrafficSampleStatus()
             }
             HStack(spacing: 10) {
-                TrafficRateChart(title: "上传", icon: "arrow.up", color: Veyra.accent,
+                TrafficRateChart(title: "上传", icon: "arrow.up", color: .indigo,
                                  samples: history.samples, rate: \.uploadRate,
                                  total: history.latest?.uploadTotal, freshness: history.freshness)
-                TrafficRateChart(title: "下载", icon: "arrow.down", color: .teal,
+                TrafficRateChart(title: "下载", icon: "arrow.down", color: Veyra.accent,
                                  samples: history.samples, rate: \.downloadRate,
                                  total: history.latest?.downloadTotal, freshness: history.freshness)
             }
@@ -55,7 +55,7 @@ struct TrafficView: View {
                 if hasFilters {
                     Button { application = nil; rule = nil; route = nil } label: {
                         Image(systemName: "xmark.circle")
-                    }.buttonStyle(.borderless).help("清除筛选").accessibilityLabel("清除筛选")
+                    }.veyraAction(.icon).help("清除筛选").accessibilityLabel("清除筛选")
                 }
             }.controlSize(.small)
             let largest = groups.first?.total ?? 0
@@ -81,7 +81,7 @@ struct TrafficView: View {
                                         if scope == .application {
                                             ApplicationGlyph(path: group.appPath)
                                         } else if let action = group.action {
-                                            Image(systemName: action.icon).foregroundStyle(action == .direct ? Color.green : action.color)
+                                            Image(systemName: action.icon).foregroundStyle(action.color)
                                                 .frame(width: 23)
                                         } else {
                                             Image(systemName: scope == .rule ? "line.3.horizontal.decrease" : "arrow.triangle.branch")

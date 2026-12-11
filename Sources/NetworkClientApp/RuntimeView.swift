@@ -13,9 +13,9 @@ struct RuntimeView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("本地服务").fontWeight(.medium)
-                        StatusPill(text: serviceTitle, color: running ? .green : .secondary)
+                        StatusPill(text: serviceTitle, color: running ? Veyra.accent : .secondary)
                         Spacer()
-                        Button("检查服务") { store.revalidateManagedRuntime() }
+                        Button("检查服务") { store.revalidateManagedRuntime() }.veyraAction()
                             .disabled(!running || store.runtimeOperation).controlSize(.small)
                     }
                     Divider()
@@ -29,7 +29,7 @@ struct RuntimeView: View {
                 HStack {
                     Text("最近配置操作：\(store.runtimeEvents.last?.phase.title ?? "尚无事件")")
                     Spacer()
-                    Button("查看活动") { store.section = .activity }.buttonStyle(.link)
+                    Button("查看活动") { store.section = .activity }.veyraAction()
                 }.font(Veyra.caption).foregroundStyle(.secondary)
                 DisclosureGroup("技术状态与服务消息") {
                     VStack(alignment: .leading, spacing: 8) {

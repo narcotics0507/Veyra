@@ -214,7 +214,7 @@ struct RuleEditor: View {
             else { focus = .match }
             return
         }
-        guard store.saveRule(draft) else { error = store.saveError; return }
+        guard store.saveRule(draft, placeByDefault: Int(priority) == original.priority) else { error = store.saveError; return }
         dismiss()
     }
 
@@ -318,7 +318,7 @@ struct DNSPolicyEditor: View {
                             ForEach(DNSPreset.allCases) { preset in
                                 Button(preset.rawValue) { policy.publicResolvers = preset.addresses }
                             }
-                        }
+                        }.menuStyle(.button).veyraAction()
                         OrderedResolverFields(values: $policy.publicResolvers)
                         EditorFieldMessage(message: policy.publicResolvers.allSatisfy { !$0.isEmpty } ? issue("publicResolvers") : nil)
                         EditorFieldMessage(message: issue("resolverOverlap"))
@@ -361,10 +361,10 @@ struct OrderedResolverFields: View {
                     .disabled(index == values.count - 1).accessibilityLabel("降低查询顺序").help("降低查询顺序")
                 Button { if values.indices.contains(index) { values.remove(at: index) } } label: { Image(systemName: "minus.circle") }
                     .accessibilityLabel("移除 DNS 服务器").help("移除 DNS 服务器")
-            }.buttonStyle(.borderless)
+            }.veyraAction(.icon)
         }
         Button { if values.count < 64 { values.append("") } } label: { Label("添加服务器", systemImage: "plus") }
-            .buttonStyle(.link).disabled(values.count >= 64)
+            .veyraAction().disabled(values.count >= 64)
     }
 }
 
@@ -493,7 +493,7 @@ struct ProxyEditor: View {
                 if options.skipCertificateVerify {
                     Section {
                         EditorFieldMessage(message: "此节点关闭了证书验证。恢复验证后才能保存。")
-                        Button("恢复证书验证") { options.skipCertificateVerify = false }
+                        Button("恢复证书验证") { options.skipCertificateVerify = false }.veyraAction()
                     }
                 }
             }.formStyle(.grouped).autocorrectionDisabled().disabled(store.isReadOnly)
@@ -725,7 +725,7 @@ struct ContextualProxyCreation: View {
             if let message = proxyFieldError(updated) { error = message; return }
             guard store.saveProxy(updated, password: password) else { error = store.saveError; return }
             password = ""; onCreated(proxy.id)
-        }.disabled(!canSave)
+        }.veyraAction().disabled(!canSave)
         .onDisappear { password = "" }
     }
 }
@@ -745,7 +745,7 @@ struct ContextualDNSCreation: View {
             let policy = DNSPolicy(name: name.trimmingCharacters(in: .whitespacesAndNewlines), domains: [domain.trimmingCharacters(in: .whitespacesAndNewlines)], mode: .publicOnly, publicResolvers: [resolver])
             guard store.saveDNS(policy) else { error = store.saveError; return }
             onCreated(policy.id)
-        }.disabled(store.isReadOnly || !editorValidName(name) || domain.isEmpty || resolver.isEmpty)
+        }.veyraAction().disabled(store.isReadOnly || !editorValidName(name) || domain.isEmpty || resolver.isEmpty)
     }
 }
 
@@ -813,7 +813,8 @@ struct EditorShell<Content: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 17, weight: .semibold))
                 if !subtitle.isEmpty { Text(subtitle).font(Veyra.caption).foregroundStyle(.secondary) }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 12)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 15)
+                .background(.regularMaterial)
             Divider()
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             if let error, !error.isEmpty {
@@ -822,9 +823,9 @@ struct EditorShell<Content: View>: View {
             Divider()
             HStack(spacing: 8) {
                 Spacer()
-                Button("取消") { cancel() }.keyboardShortcut(.cancelAction)
-                Button(saveTitle, action: save).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!canSave)
-            }.padding(.horizontal, 16).padding(.vertical, 10)
+                Button("取消") { cancel() }.keyboardShortcut(.cancelAction).veyraAction()
+                Button(saveTitle, action: save).keyboardShortcut(.defaultAction).veyraAction(.primary).disabled(!canSave)
+            }.padding(.horizontal, 18).padding(.vertical, 12).background(.regularMaterial)
         }.font(Veyra.body).frame(width: preferredWidth, height: min(preferredHeight, 600)).background(Veyra.canvas)
             .interactiveDismissDisabled(isDirty)
             .confirmationDialog("放弃尚未保存的修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {

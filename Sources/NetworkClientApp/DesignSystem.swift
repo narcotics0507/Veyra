@@ -6,28 +6,108 @@ import NetworkRuntime
 // A native, semantic palette. Materials belong to navigation; working surfaces stay quiet.
 enum Veyra {
     static let accent = Color(red: 0.20, green: 0.43, blue: 0.72)
-    static let canvas = VeyraSurface(
-        light: Color(red: 0.955, green: 0.963, blue: 0.975),
-        dark: Color(red: 0.102, green: 0.114, blue: 0.133)
-    )
+    static let actionFill = Color(red: 0.08, green: 0.35, blue: 0.71)
+    static func accentLabel(in scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.55, green: 0.75, blue: 1) : accent
+    }
+    static let canvas = VeyraSurface(light: Color(white: 0.952), dark: Color(white: 0.105))
     static let statusSurface = VeyraSurface(
-        light: Color(red: 0.908, green: 0.938, blue: 0.978),
-        dark: Color(red: 0.145, green: 0.192, blue: 0.259)
+        light: Color(red: 0.905, green: 0.941, blue: 0.99),
+        dark: Color(red: 0.13, green: 0.183, blue: 0.266)
     )
     static let surface = VeyraSurface(
         light: Color(red: 1, green: 1, blue: 1),
-        dark: Color(red: 0.149, green: 0.157, blue: 0.169)
+        dark: Color(white: 0.15)
     )
+    static let insetSurface = VeyraSurface(light: Color(white: 0.955), dark: Color(white: 0.20))
     static let separator = VeyraSurface(
         light: Color.black.opacity(0.10),
         dark: Color.white.opacity(0.10)
     )
-    static let pageGutter: CGFloat = 18
+    static let pageGutter: CGFloat = 20
     static let sectionGap: CGFloat = 14
     static let panelPadding: CGFloat = 14
-    static let radius: CGFloat = 9
+    static let radius: CGFloat = 14
     static let body = Font.system(size: 13)
     static let caption = Font.system(size: 11)
+}
+
+extension View {
+    func veyraAction(_ role: VeyraCommandStyle.Role = .secondary) -> some View {
+        buttonStyle(VeyraCommandStyle(role: role))
+    }
+
+    func veyraNavigationSurface(cornerRadius: CGFloat = 13) -> some View {
+        modifier(VeyraNavigationSurface(cornerRadius: cornerRadius))
+    }
+}
+
+struct VeyraCommandStyle: ButtonStyle {
+    enum Role { case primary, secondary, icon }
+    static let height: CGFloat = 32
+    static let cornerRadius: CGFloat = 8
+    let role: Role
+
+    func makeBody(configuration: Configuration) -> some View {
+        Surface(configuration: configuration, role: role)
+    }
+
+    private struct Surface: View {
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+        @Environment(\.colorScheme) private var scheme
+        @State private var hovered = false
+        let configuration: ButtonStyleConfiguration
+        let role: Role
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: VeyraCommandStyle.cornerRadius, style: .continuous)
+            let primary = role == .primary
+            let foreground: Color = !isEnabled ? .secondary : (primary ? .white :
+                (configuration.role == .destructive ? .red : .primary))
+            configuration.label
+                .font(.system(size: 13, weight: primary ? .semibold : .medium))
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+                .padding(.horizontal, role == .icon ? 0 : 12)
+                .frame(minWidth: role == .icon ? VeyraCommandStyle.height : 64,
+                       maxWidth: role == .icon ? VeyraCommandStyle.height : nil)
+                .frame(height: VeyraCommandStyle.height)
+                .background {
+                    if primary && isEnabled {
+                        shape.fill(Veyra.actionFill)
+                    } else if reduceTransparency || !isEnabled {
+                        shape.fill(Veyra.insetSurface)
+                    } else {
+                        shape.fill(.regularMaterial)
+                    }
+                }
+                .overlay {
+                    let feedback: Color = primary || scheme == .dark ? .white : .black
+                    shape.fill(feedback.opacity(!isEnabled ? 0 : configuration.isPressed ? 0.14 : hovered ? 0.06 : 0))
+                        .overlay(shape.strokeBorder(Veyra.separator, lineWidth: 0.75))
+                        .allowsHitTesting(false)
+                }
+                .contentShape(shape)
+                .onHover { hovered = $0 }
+        }
+    }
+}
+
+private struct VeyraNavigationSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if reduceTransparency {
+            content.background(Veyra.surface, in: shape).overlay(shape.strokeBorder(Veyra.separator, lineWidth: 0.5))
+        } else if #available(macOS 26, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.regularMaterial, in: shape).overlay(shape.strokeBorder(Veyra.separator, lineWidth: 0.5))
+        }
+    }
 }
 
 // Resolve against SwiftUI's environment, not process-wide AppKit appearance. The same tokens
@@ -41,21 +121,15 @@ struct VeyraSurface: ShapeStyle {
 }
 
 struct VeyraMark: View {
-    static let bundledImage: NSImage? = {
-        let bundle = Bundle.main
-        guard let filename = bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
-              let url = bundle.url(forResource: filename, withExtension: nil) else { return nil }
-        return NSImage(contentsOf: url)
-    }()
-
     var size: CGFloat = 32
+    let proxyEnabled: Bool
 
     var body: some View {
         Group {
-            if let icon = Self.bundledImage {
+            if let icon = VeyraIcons.app(proxyEnabled: proxyEnabled) {
                 Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
             } else {
-                Image(systemName: "v.square.fill").resizable().scaledToFit().foregroundStyle(Veyra.accent)
+                Image(systemName: "paperplane").resizable().scaledToFit().foregroundStyle(Veyra.accent)
             }
         }.frame(width: size, height: size).accessibilityLabel("Veyra")
     }
@@ -63,9 +137,9 @@ struct VeyraMark: View {
 
 /// The label stays compact while the whole control responds to hover and press.
 struct VeyraControlStyle: ButtonStyle {
-    enum Appearance { case quiet, outlined, selected }
+    enum Appearance { case quiet, selected, navigationSelection }
     var appearance: Appearance = .quiet
-    var height: CGFloat = 30
+    var height: CGFloat = VeyraCommandStyle.height
     var horizontalPadding: CGFloat = 9
 
     func makeBody(configuration: Configuration) -> some View {
@@ -74,7 +148,6 @@ struct VeyraControlStyle: ButtonStyle {
 
     private struct Surface: View {
         @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hovered = false
         let configuration: Configuration
         let appearance: Appearance
@@ -82,26 +155,25 @@ struct VeyraControlStyle: ButtonStyle {
         let horizontalPadding: CGFloat
 
         private var fill: Color {
+            if appearance == .navigationSelection {
+                return Veyra.actionFill.opacity(configuration.isPressed ? 0.86 : 1)
+            }
             if appearance == .selected {
                 return Veyra.accent.opacity(configuration.isPressed ? 0.23 : (hovered && isEnabled ? 0.17 : 0.12))
             }
-            if configuration.isPressed { return Color.primary.opacity(0.11) }
-            if hovered && isEnabled { return Color.primary.opacity(0.065) }
-            return appearance == .outlined ? Color.primary.opacity(0.035) : .clear
+            if configuration.isPressed { return Color.primary.opacity(0.13) }
+            if hovered && isEnabled { return Color.primary.opacity(0.08) }
+            return .clear
         }
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: VeyraCommandStyle.cornerRadius, style: .continuous)
             configuration.label
                 .padding(.horizontal, horizontalPadding)
                 .frame(minHeight: height)
                 .background(fill, in: shape)
-                .overlay { if appearance == .outlined { shape.strokeBorder(Veyra.separator, lineWidth: 0.5) } }
                 .opacity(isEnabled ? 1 : 0.48)
-                .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
                 .contentShape(Rectangle())
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: hovered)
                 .onHover { hovered = $0 }
         }
     }
@@ -254,17 +326,20 @@ struct InlineError: View {
 struct SearchField: View {
     let prompt: String
     @Binding var text: String
+    @FocusState private var focused: Bool
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(prompt, text: $text).textFieldStyle(.plain)
+            TextField(prompt, text: $text).textFieldStyle(.plain).focused($focused)
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain).accessibilityLabel("清除搜索")
             }
-        }.font(Veyra.body).padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Veyra.surface, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Veyra.separator, lineWidth: 0.5))
+        }.font(Veyra.body).padding(.horizontal, 10).frame(minHeight: 30)
+            .background(.thinMaterial, in: shape)
+            .overlay(shape.strokeBorder(focused ? AnyShapeStyle(Veyra.accent) : AnyShapeStyle(Veyra.separator),
+                                        lineWidth: focused ? 1 : 0.5))
     }
 }
 struct IconTile: View {
@@ -330,7 +405,6 @@ let profileSymbols = ["square.stack.3d.up", "network", "globe", "house", "briefc
 func profileSymbol(_ profile: NetworkProfile) -> String { profile.icon ?? "square.stack.3d.up" }
 func profileColor(_ profile: NetworkProfile) -> Color {
     switch profile.tint {
-    case "green": .green
     case "orange": .orange
     case "pink": .pink
     case "gray": .secondary

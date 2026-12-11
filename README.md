@@ -30,11 +30,13 @@ Veyra 是面向 Apple Silicon Mac 的代理和分流客户端，可以导入订�
 
 域名规则支持 `*.example.com`、`api?.example.com` 等通配写法。`*.example.com` 匹配各级子域名。IP 规则可以输入单个 IP、显式 CIDR，或用 `192.168.0.*`、`192.168.0.0` 表示 `192.168.0.0/24`。
 
+「匹配顺序」显示启用规则在场景中的实际次序，从上到下匹配，第一条命中即生效。拖动规则名称或行首手柄调序，松手保存，可在列表底部撤销这次排序。也可从操作菜单上移或下移。应用、域名、IP 地址和高级是查看规则的分类，分类视图仍保留全场景序号。
+
 ## 导入订阅与规则
 
 - **节点**支持 Clash / Mihomo YAML 的 `proxies`、分享链接及其 Base64 集合。支持 SOCKS5、HTTP、HTTPS、Shadowsocks、VMess、VLESS、Trojan、Hysteria2 和 AnyTLS 的已适配选项，具体以导入预览为准。普通订阅只提取节点，遇到不支持的关键选项会在预览列出原因。
 - **Clash 规则**在「规则 → 导入 Clash 规则」选择 YAML 文件或粘贴内容。审阅规则，选择代理组出口与默认 DNS，再导入新场景。动态代理组和暂不支持的规则需要在预览中处理。
-- 支持 `DOMAIN-KEYWORD`、`GEOSITE`、`GEOIP` 及由受支持条件组成的 `AND`、`OR`、`NOT`。这些条件可以在「规则 → 其他」中查看和编辑，按原顺序交给 Mihomo 执行。系统代理模式使用安装包内附的固定地理数据库。
+- 支持 `DOMAIN-KEYWORD`、`GEOSITE`、`GEOIP` 及由受支持条件组成的 `AND`、`OR`、`NOT`。这些条件可以在「规则 → 按分类 → 高级」中查看和编辑，按原顺序交给 Mihomo 执行。系统代理模式使用安装包内附的固定地理数据库。
 - **Veyra 配置备份**可在「设置 → 数据与诊断 → 配置备份」导出和恢复。默认导出移除订阅链接、密码、UUID 等凭据，迁移后需重新提供所用节点或订阅的凭据。
 
 ## 场景、DNS 与 Wi-Fi
@@ -59,7 +61,7 @@ bash Scripts/build-app.sh debug
 
 构建使用 [锁定的 Yams 依赖](Package.resolved)和[固定引擎版本及校验记录](Resources/EngineManifest.json)。打包会校验并提取固定版本的官方 ProxyBridge 安装包，保留其原有签名。也可通过 `VEYRA_PROXYBRIDGE_PACKAGE` 指定同版本官方安装包的本地路径。原先单独安装过 ProxyBridge 时，可用 `VEYRA_ARCHIVE_STANDALONE_PROXYBRIDGE=1` 生成迁移包，安装期间归档已退出且通过身份校验的旧 App。
 
-Dock、侧栏和「关于」使用同一份 [应用图标](Resources/VeyraAppIcon.png)，构建时生成 `Contents/Resources/VeyraAppIcon.icns`。菜单栏从 [单色图标 PNG](Resources/VeyraMenuBarIcon.png)生成 `Contents/Resources/VeyraMenuBarTemplate.png`，由 macOS 按背景着色。
+Finder 使用[待机纸鸢](Resources/VeyraAppIcon.png)。Dock、侧栏和「关于」随 Veyra 的系统代理开关切换到[开启纸鸢](Resources/VeyraProxyOn.png)。待机图标在 16、32 点使用[小尺寸矢量原稿](Resources/VeyraProxyOff.svg)。菜单栏使用 18 点的单色纸鸢模板，关时浅、开时实，由 macOS 适配明暗背景。
 
 ### 开发检查
 

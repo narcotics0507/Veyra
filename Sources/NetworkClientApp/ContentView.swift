@@ -7,9 +7,10 @@ import QuartzCore
 
 struct ContentView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SceneStorage("veyra.sidebar.visible") private var showsSidebar = true
-    @SceneStorage("veyra.sidebar.width") private var sidebarWidth = 208.0
+    @SceneStorage("veyra.sidebar.width") private var sidebarWidth = 184.0
     @GestureState private var sidebarDrag: CGFloat = 0
     @State private var confirmRecovery = false
 
@@ -60,7 +61,7 @@ struct ContentView: View {
                             .background(Veyra.surface).overlay(alignment: .top) { Divider() }
                     }
                 }
-            }
+            }.background(Veyra.canvas)
             .navigationTitle(store.needsSetup ? "欢迎使用 Veyra" : store.section.title)
             .toolbar { workspaceToolbar }
         }
@@ -99,11 +100,11 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                VeyraMark(size: 23)
-                Text("Veyra").font(.system(size: 14, weight: .semibold))
+            HStack(spacing: 10) {
+                VeyraMark(size: 29, proxyEnabled: store.systemProxyEnabled)
+                Text("Veyra").font(.system(size: 18, weight: .semibold))
                 Spacer()
-            }.padding(.horizontal, 14).padding(.vertical, 12)
+            }.padding(.horizontal, 15).padding(.top, 17).padding(.bottom, 15)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     sidebarRow(.overview)
@@ -120,14 +121,21 @@ struct ContentView: View {
                     Button("新建工作区…") { confirmRecovery = true }.buttonStyle(.link)
                 }
                 HStack(spacing: 6) {
-                    Circle().fill(sessionColor).frame(width: 5, height: 5)
+                    Circle().fill(sessionColor).frame(width: 6, height: 6)
                     Text(runtimeContextDescription(store)).lineLimit(1)
-                }.font(Veyra.caption).foregroundStyle(.secondary)
+                }.font(Veyra.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(Veyra.insetSurface, in: Capsule())
                     .help(store.runtimeTitle)
             }.fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-        }.background(Veyra.surface)
+        }.veyraNavigationSurface(cornerRadius: 18)
+            .overlay(RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(.white.opacity(colorScheme == .dark ? 0.09 : 0.82), lineWidth: 0.75)
+                .allowsHitTesting(false))
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.17 : 0.065), radius: 10, x: 0, y: 4)
+            .padding(.leading, 9).padding(.trailing, 4).padding(.vertical, 9)
     }
 
     private var displayedSidebarWidth: CGFloat {
@@ -138,9 +146,8 @@ struct ContentView: View {
 
     private var sidebarDivider: some View {
         Rectangle()
-            .fill(Veyra.separator)
-            .frame(width: 1)
-            .frame(width: 8, alignment: .trailing)
+            .fill(.clear)
+            .frame(width: 8)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                 .updating($sidebarDrag) { value, position, _ in position = value.translation.width }
@@ -182,7 +189,7 @@ struct ContentView: View {
 
     private var sessionColor: Color {
         switch store.networkAccess.phase {
-        case .verifiedLocal, .verifiedSystem: .green
+        case .verifiedLocal, .verifiedSystem: Veyra.accent
         case .failed, .systemSetupRequired, .protectedDisconnected: .orange
         case .preparing, .verifyingProxy, .verifyingRoute, .retrying, .preparingSystem, .verifyingSystem, .unlockingNetwork: Veyra.accent
         case .inactive, .localReady, .systemReadyUnverified: .secondary
@@ -193,14 +200,14 @@ struct ContentView: View {
         let selected = (store.section == .runtime ? .overview : store.section) == section
         return Button { store.section = section } label: {
             Label {
-                Text(section.title)
+                Text(section.title).font(.system(size: 13, weight: selected ? .semibold : .medium))
             } icon: {
                 Image(systemName: section.icon).font(.system(size: 14)).frame(width: 20)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(selected ? Veyra.accent : Color.primary)
+            .foregroundStyle(selected ? Color.white : Color.primary)
         }
-        .buttonStyle(VeyraControlStyle(appearance: selected ? .selected : .quiet, height: 31, horizontalPadding: 10))
+        .buttonStyle(VeyraControlStyle(appearance: selected ? .navigationSelection : .quiet, height: 32, horizontalPadding: 10))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(store.needsSetup && section != .overview)
     }
@@ -294,7 +301,7 @@ struct ContentView: View {
             Text("示例工作区").fontWeight(.medium)
             Text("修改不保存，不建立真实连接").foregroundStyle(.secondary)
             Spacer()
-            Button("退出示例") { store.leaveExampleMode() }.controlSize(.small)
+            Button("退出示例") { store.leaveExampleMode() }.veyraAction()
         }.font(Veyra.caption).padding(.horizontal, Veyra.pageGutter).padding(.vertical, 7)
             .background(Veyra.accent.opacity(0.05)).overlay(alignment: .bottom) { Divider() }
     }
@@ -421,7 +428,7 @@ struct WorkspaceImportReview: View {
                         Label("恢复会替换所有已保存的场景、规则和节点设置。", systemImage: "exclamationmark.triangle")
                         Text("备份会省略节点密码和订阅链接。恢复后可能需要重新填写。")
                             .foregroundStyle(.secondary)
-                        Button("先备份当前配置…") { store.exportConfiguration() }
+                        Button("先备份当前配置…") { store.exportConfiguration() }.veyraAction()
                     }
                 }
             }.formStyle(.grouped)

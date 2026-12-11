@@ -167,7 +167,7 @@ struct MonitorFilterButton: View {
                     .frame(width: selection == nil ? nil : 78, alignment: .leading)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
-        }.buttonStyle(.bordered).controlSize(.small)
+        }.veyraAction().controlSize(.regular)
             .accessibilityLabel(title).accessibilityValue(selected?.name ?? "全部")
             .help(title)
             .popover(isPresented: $expanded, arrowEdge: .bottom) {

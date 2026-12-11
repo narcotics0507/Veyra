@@ -65,15 +65,48 @@ extension AppStore {
 
     func newRule(kind: MatchKind = .domainSuffix) {
         guard profile != nil else { newProfile(); return }
-        ruleToEdit = RoutingRule(name: "", priority: (sortedRules.map(\.priority).max() ?? 0) + 10, match: RuleMatch(kind: kind, value: ""))
+        let match = RuleMatch(kind: kind, value: "")
+        let placement = defaultRulePlacement(match, in: sortedRules)
+        ruleToEdit = RoutingRule(name: "", priority: placement.priority ?? (placement.index + 1) * 10, match: match)
     }
 
     @discardableResult
-    func saveRule(_ rule: RoutingRule) -> Bool {
-        updateProfile { profile in
-            if let index = profile.rules.firstIndex(where: { $0.id == rule.id }) { profile.rules[index] = rule }
-            else { profile.rules.append(rule) }
+    func saveRule(_ rule: RoutingRule, placeByDefault: Bool = false) -> Bool {
+        let ordered = sortedRules
+        return updateProfile { profile in
+            if let index = profile.rules.firstIndex(where: { $0.id == rule.id }) {
+                profile.rules[index] = rule
+            } else if placeByDefault {
+                let placement = defaultRulePlacement(rule.match, in: ordered)
+                if let priority = placement.priority {
+                    var placed = rule
+                    placed.priority = priority
+                    profile.rules.append(placed)
+                } else {
+                    var rules = ordered
+                    rules.insert(rule, at: placement.index)
+                    for index in rules.indices { rules[index].priority = (index + 1) * 10 }
+                    profile.rules = rules
+                }
+            } else {
+                profile.rules.append(rule)
+            }
         }
+    }
+
+    private func defaultRulePlacement(_ match: RuleMatch, in ordered: [RoutingRule]) -> (index: Int, priority: Int?) {
+        let index: Int
+        if match.kind == .application {
+            index = ordered.firstIndex { $0.match.kind != .application } ?? ordered.endIndex
+        } else if match.isUnconditional {
+            index = ordered.endIndex
+        } else {
+            index = ordered.firstIndex { $0.enabled && $0.match.isUnconditional } ?? ordered.endIndex
+        }
+        let before = index > 0 ? ordered[index - 1].priority : -1
+        let after = index < ordered.endIndex ? ordered[index].priority : 1_000_001
+        let priority = min(max(10, before + 10), after - 1)
+        return (index, priority > before ? priority : nil)
     }
 
     @discardableResult
@@ -87,11 +120,23 @@ extension AppStore {
     func deleteRule(_ id: UUID) -> Bool { updateProfile { $0.rules.removeAll { $0.id == id } } }
 
     func moveRule(_ id: UUID, direction: Int) {
-        var rules = sortedRules
+        let rules = sortedRules
         guard let index = rules.firstIndex(where: { $0.id == id }), rules.indices.contains(index + direction) else { return }
-        rules.swapAt(index, index + direction)
+        _ = moveRule(id, relativeTo: rules[index + direction].id, after: direction > 0, in: profile?.id)
+    }
+
+    @discardableResult
+    func moveRule(_ id: UUID, relativeTo anchor: UUID, after: Bool, in profileID: UUID?) -> Bool {
+        var rules = sortedRules
+        guard let profileID, profileID == profile?.id, id != anchor,
+              let source = rules.firstIndex(where: { $0.id == id }),
+              let destination = rules.firstIndex(where: { $0.id == anchor }) else { return false }
+        let insertion = destination + (after ? 1 : 0) - (source < destination ? 1 : 0)
+        guard insertion != source else { return true }
+        let moved = rules.remove(at: source)
+        rules.insert(moved, at: insertion)
         for index in rules.indices { rules[index].priority = (index + 1) * 10 }
-        _ = updateProfile { $0.rules = rules }
+        return updateProfile { $0.rules = rules }
     }
 
     @discardableResult

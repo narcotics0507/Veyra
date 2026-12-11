@@ -12,13 +12,12 @@ struct ActivityView: View {
         PageScroll {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("最近操作").font(.headline)
-                    Text("代理、配置和场景切换").font(Veyra.caption).foregroundStyle(.secondary)
+                    Text("最近操作").font(.title3.weight(.semibold))
                 }
                 Spacer()
                 Button { store.exportSupportLog() } label: {
                     Label("导出诊断", systemImage: "square.and.arrow.up")
-                }.controlSize(.small)
+                }.veyraAction().controlSize(.regular)
             }
             Panel(padding: 0) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -71,7 +70,7 @@ struct ActivityView: View {
 
     private func activityAppearance(_ event: SupportEvent) -> (title: String, icon: String, color: Color, detail: String?) {
         switch event.kind {
-        case .proxyStarted: ("已开启系统代理", "power", .green, nil)
+        case .proxyStarted: ("已开启系统代理", "power", Veyra.accent, nil)
         case .proxyStopped: ("代理已关闭", "power", .secondary, nil)
         case .policyUpdated: ("配置已更新", "line.3.horizontal.decrease", Veyra.accent, nil)
         case .configurationFailed:

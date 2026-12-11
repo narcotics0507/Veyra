@@ -18,7 +18,8 @@ enum AppScenePresentationChecks {
         configuration.preferences.showMenuBar = false
         let store = AppStore(demoMode: true, configurationURL: root.appendingPathComponent("configuration.json"),
                              initialConfiguration: configuration, credentials: MemoryCredentialVault())
-        let scene = AppScenePresentation(store: store)
+        var iconStates: [Bool] = []
+        let scene = AppScenePresentation(store: store) { iconStates.append($0) }
         var passed = 0
         func require(_ value: @autoclosure () -> Bool, _ name: String) throws {
             guard value() else { throw Failure(name: name) }
@@ -98,6 +99,14 @@ enum AppScenePresentationChecks {
         try require(!FileManager.default.fileExists(atPath: store.configurationStore.url.path), "fixture writes no configuration")
         try require(!store.servicesStarted && store.managedDriver == nil && store.runtimeTask == nil && store.runtimeMonitor == nil && store.subscriptionMonitor == nil,
                     "fixture starts no services, runtime, or polling tasks")
+        try require(iconStates == [false], "unrelated scene updates leave the proxy icon alone")
+        store.systemProxyEnabled = true
+        scene.refresh()
+        scene.refresh()
+        store.systemProxyEnabled = false
+        scene.refresh()
+        try require(iconStates == [false, true, false] && !scene.snapshot.systemProxyEnabled,
+                    "the Dock and menu scene follow each committed proxy state transition once")
         return passed
     }
 

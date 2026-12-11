@@ -264,7 +264,7 @@ private struct ValidationCollector {
             if catchAllSeen {
                 add(path + ".rules.shadowed[\(index)]", "规则“\(rule.name)”位于无条件规则之后，无法命中。", .warning)
             }
-            if rule.match.kind == .all && rule.match.destinationPort == nil && rule.match.transport == .any {
+            if rule.match.isUnconditional {
                 catchAllSeen = true
             }
         }

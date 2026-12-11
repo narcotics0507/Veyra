@@ -3,13 +3,14 @@ import NetworkPolicy
 
 struct OverviewView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showsScenes = false
     private var running: Bool { store.hasActiveRuntime }
     private var summaryProfile: NetworkProfile? { running ? store.appliedProfile : store.profile.map { store.runtimeProfile($0) } }
     private var editingDifferentScene: Bool { running && store.appliedProfile?.id != store.profile?.id }
     private var connectionColor: Color {
         switch store.networkAccess.phase {
-        case .verifiedLocal, .verifiedSystem: .green
+        case .verifiedLocal, .verifiedSystem: Veyra.accent
         case .failed, .systemSetupRequired, .protectedDisconnected: .orange
         case .preparing, .verifyingProxy, .verifyingRoute, .retrying, .preparingSystem, .verifyingSystem, .unlockingNetwork: Veyra.accent
         case .inactive, .localReady, .systemReadyUnverified: .secondary
@@ -26,29 +27,25 @@ struct OverviewView: View {
                         Spacer()
                         Button { store.section = .proxies } label: {
                             Label(store.defaultProxySelection == nil ? "添加节点" : "查看节点", systemImage: "arrow.up.right")
-                        }.controlSize(.small)
+                        }.veyraAction()
                     }
                 }
             }
             HStack(alignment: .top, spacing: Veyra.sectionGap) {
                 currentScene.frame(maxWidth: .infinity, alignment: .topLeading)
-                automation.frame(maxWidth: .infinity, alignment: .topLeading)
                 networkActivity.frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            Panel(padding: 0) {
-                HStack(spacing: 0) {
-                    workspaceLink("代理", count: store.configuration.proxies.count, icon: "network", section: .proxies) { store.showNodeImport = true }
-                    Divider().frame(height: 26)
-                    workspaceLink("规则", count: store.profile?.rules.count ?? 0, icon: "line.3.horizontal.decrease", section: .rules) { store.newRule() }
-                    Divider().frame(height: 26)
-                    workspaceLink("场景", count: store.configuration.profiles.count, icon: "square.stack.3d.up", section: .profiles) { store.newProfile() }
-                }
+            automation
+            HStack(spacing: 9) {
+                workspaceLink("代理", count: store.configuration.proxies.count, icon: "network", section: .proxies) { store.showNodeImport = true }
+                workspaceLink("规则", count: store.profile?.rules.count ?? 0, icon: "line.3.horizontal.decrease", section: .rules) { store.newRule() }
+                workspaceLink("场景", count: store.configuration.profiles.count, icon: "square.stack.3d.up", section: .profiles) { store.newProfile() }
             }
             HStack {
                 Button { store.section = .activity } label: { Label("最近活动", systemImage: "clock.arrow.circlepath") }
                 Spacer()
                 Button("查看生成配置") { store.showConfiguration = true }
-            }.buttonStyle(.borderless).font(Veyra.caption).controlSize(.small)
+            }.veyraAction()
             if store.managesSystemProxy {
                 EmptyView()
             } else if store.configuration.preferences.systemAccess.mode == .localProxy {
@@ -56,7 +53,7 @@ struct OverviewView: View {
                     .font(Veyra.caption).foregroundStyle(.secondary)
             } else {
                 Button("系统接入与网络保护设置") { store.section = .settings }
-                    .buttonStyle(.borderless).font(Veyra.caption)
+                    .veyraAction()
             }
         }
     }
@@ -71,15 +68,26 @@ struct OverviewView: View {
                     .foregroundStyle(status.state == .failed ? Color.orange : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
-        }.padding(Veyra.panelPadding).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Veyra.statusSurface, in: RoundedRectangle(cornerRadius: Veyra.radius, style: .continuous))
+        }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                shape.fill(Veyra.statusSurface)
+                    .overlay {
+                        shape.fill(LinearGradient(colors: [.clear, Veyra.accent.opacity(colorScheme == .dark ? 0.19 : 0.09)],
+                                                  startPoint: .leading, endPoint: .trailing))
+                    }
+                    .overlay(shape.strokeBorder(Veyra.accent.opacity(colorScheme == .dark ? 0.36 : 0.19), lineWidth: 0.75))
+            }
     }
     private var runtimeSummary: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "power").font(.system(size: 16, weight: .medium))
-                .foregroundStyle(connectionColor).frame(width: 26, height: 26)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(store.runtimeTitle).font(.system(size: 15, weight: .semibold))
+        HStack(alignment: .center, spacing: 14) {
+            let color = store.networkAccess.phase == .inactive ? Veyra.accentLabel(in: colorScheme) : connectionColor
+            Image(systemName: "power").font(.system(size: 23, weight: .semibold))
+                .foregroundStyle(color).frame(width: 51, height: 51)
+                .background(Veyra.surface, in: Circle())
+                .overlay(Circle().strokeBorder(color.opacity(0.16), lineWidth: 0.75))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(store.runtimeTitle).font(.system(size: 22, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Text(store.runtimeSubtitle).font(Veyra.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,35 +101,39 @@ struct OverviewView: View {
                     ProgressView().controlSize(.small).accessibilityLabel("正在切换系统代理")
                 }
                 if store.systemProxyEnabled {
-                    Button("关闭代理") { store.setSystemProxy(false) }
-                        .buttonStyle(.bordered).disabled(store.connectionActionBusy)
+                    Button { store.setSystemProxy(false) } label: { Label("关闭代理", systemImage: "stop.fill") }
+                        .veyraAction().disabled(store.connectionActionBusy)
                 } else {
-                    Button("开启代理") { store.setSystemProxy(true) }
-                        .buttonStyle(.borderedProminent).disabled(!store.canStart || store.connectionActionBusy)
+                    Button { store.setSystemProxy(true) } label: { Label("开启代理", systemImage: "play.fill") }
+                        .veyraAction(.primary).disabled(!store.canStart || store.connectionActionBusy)
                 }
             } else if store.runtimeOperation {
                 ProgressView().controlSize(.small).accessibilityLabel("正在更新连接")
-                Button("取消操作") { store.cancelRuntimeOperation() }
+                Button("取消操作") { store.cancelRuntimeOperation() }.veyraAction()
                     .disabled(store.shutdownInProgress)
             } else {
                 Button { store.startOrApply() } label: {
                     Label(store.runtimeButtonTitle, systemImage: running ? "arrow.clockwise" : "play.fill")
-                }.buttonStyle(.borderedProminent)
+                }.veyraAction(.primary)
                     .disabled(!store.canStart || store.isReadOnly || store.connectionActionBusy)
                 if running {
-                    Button(store.hasSystemCaptureSession ? "断开并保留保护" : "停止") { store.stopManagedRuntime() }
+                    Button(store.hasSystemCaptureSession ? "断开并保留保护" : "停止") { store.stopManagedRuntime() }.veyraAction()
                         .disabled(store.isReadOnly || store.bulkCommitInFlight || store.connectionActionBusy)
                 }
             }
-        }.controlSize(.regular).fixedSize()
+        }.fixedSize()
     }
     private var currentScene: some View {
         Panel {
-            VStack(alignment: .leading, spacing: 9) {
-                cardHeading(running ? "当前场景" : "待连接场景", icon: "square.stack.3d.up")
+            VStack(alignment: .leading, spacing: 11) {
+                cardHeading(running ? "当前场景" : "待连接场景", icon: "square.stack.3d.up", color: Veyra.accentLabel(in: colorScheme))
                 sceneChoices
-                Text(routeDescription).font(Veyra.caption).foregroundStyle(.secondary).lineLimit(2)
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading).help(routeDescription)
+                Label(routeDescription, systemImage: "arrow.turn.up.right")
+                    .font(Veyra.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 9).padding(.vertical, 7)
+                    .background(Veyra.insetSurface, in: RoundedRectangle(cornerRadius: 8))
+                    .help(routeDescription)
                 if editingDifferentScene {
                     Label("编辑：\(store.editingProfileName)", systemImage: "pencil")
                         .font(Veyra.caption).foregroundStyle(.orange).lineLimit(1)
@@ -138,19 +150,19 @@ struct OverviewView: View {
                                 Text("更换节点")
                                 Image(systemName: "chevron.right").font(.system(size: 9))
                             }
-                        }.buttonStyle(.link)
+                        }.veyraAction()
                         if let node = store.configuration.proxies.first(where: { $0.id == store.selectedProxyID }) {
                             Button {
                                 Task { await store.testProxy(node) }
                             } label: {
                                 Label(store.nodeStatusText(node.id) == "未测试" ? "测速" : store.nodeStatusText(node.id), systemImage: "speedometer")
-                            }.disabled(store.connectionActionBusy || store.nodeTests[node.id]?.testing == true)
+                            }.veyraAction().disabled(store.connectionActionBusy || store.nodeTests[node.id]?.testing == true)
                         }
                     }.controlSize(.small)
                 } else {
-                    Button("选择出口") { store.section = .proxies }.buttonStyle(.borderless).controlSize(.small)
+                    Button("选择出口") { store.section = .proxies }.veyraAction()
                 }
-            }.frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
+            }.frame(maxWidth: .infinity, minHeight: 137, alignment: .topLeading)
         }
     }
     @ViewBuilder private var sceneChoices: some View {
@@ -177,10 +189,10 @@ struct OverviewView: View {
             }
         } else {
             HStack(spacing: 8) {
-                Text(summaryProfile?.name ?? "尚未选择场景").fontWeight(.semibold).lineLimit(1)
+                Text(summaryProfile?.name ?? "尚未选择场景").font(.system(size: 17, weight: .semibold)).lineLimit(1)
                 if profiles.count > 2 {
                     Button("切换…") { showsScenes = true }
-                        .buttonStyle(.link).disabled(store.connectionActionBusy)
+                        .veyraAction().disabled(store.connectionActionBusy)
                         .popover(isPresented: $showsScenes, arrowEdge: .bottom) {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 4) {
@@ -211,41 +223,58 @@ struct OverviewView: View {
         return "默认代理 · \(name)\(profile.defaultProxyTCPOnly ? " · 仅 TCP" : "")"
     }
     private var automation: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 9) {
-                cardHeading("自动切换", icon: "bolt")
-                Text(store.configuration.preferences.automationEnabled ? "已开启" : "手动选择场景").fontWeight(.semibold)
-                Text(store.automationStatusText).font(Veyra.caption).foregroundStyle(.secondary)
-                    .lineLimit(3).frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
-                    .help(store.automationStatusText)
-                Button("管理自动化") { store.section = .automation }.buttonStyle(.borderless).controlSize(.small)
-            }.frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
+        Panel(padding: 12) {
+            HStack(spacing: 10) {
+                IconTile(icon: "bolt.fill", color: Veyra.accentLabel(in: colorScheme), size: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text("自动切换").font(.subheadline.weight(.semibold))
+                        Text(store.configuration.preferences.automationEnabled ? "已开启" : "手动")
+                            .font(Veyra.caption).foregroundStyle(.secondary)
+                    }.lineLimit(1)
+                    Text(store.automationStatusText).font(Veyra.caption).foregroundStyle(.secondary)
+                        .lineLimit(2).help(store.automationStatusText)
+                }
+                Spacer(minLength: 8)
+                Button { store.section = .automation } label: {
+                    Label("管理自动化", systemImage: "chevron.right").lineLimit(1)
+                }.veyraAction()
+            }
         }
     }
     private var networkActivity: some View {
         Panel {
             VStack(alignment: .leading, spacing: 9) {
-                cardHeading("本地活动", icon: "arrow.left.arrow.right")
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(store.activeConnectionCount.map(String.init) ?? "—").font(.system(size: 19, weight: .medium)).monospacedDigit()
-                    Text("个活动连接").font(Veyra.caption).foregroundStyle(.secondary)
+                cardHeading("本地活动", icon: "waveform.path", color: .indigo)
+                HStack(spacing: 8) {
+                    activityMetric("连接", icon: "arrow.left.arrow.right", value: store.activeConnectionCount.map(String.init) ?? "—")
+                    activityMetric("上传", icon: "arrow.up", value: store.trafficUpText)
+                    activityMetric("下载", icon: "arrow.down", value: store.trafficDownText)
                 }
-                HStack(spacing: 12) {
-                    Label(store.trafficUpText, systemImage: "arrow.up")
-                    Label(store.trafficDownText, systemImage: "arrow.down")
-                }.font(Veyra.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                 HStack(spacing: 12) {
                     Button("查看连接") { store.section = .diagnostics }
                     Button("流量") { store.section = .traffic }
-                }.buttonStyle(.borderless).controlSize(.small)
+                }.veyraAction()
                 if store.activeConnectionCount == nil {
-                    Text(activityHint).font(Veyra.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(activityHint).font(Veyra.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-            }.frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
+            }.frame(maxWidth: .infinity, minHeight: 137, alignment: .topLeading)
         }
     }
-    private func cardHeading(_ title: String, icon: String) -> some View {
-        Label(title, systemImage: icon).font(Veyra.caption).foregroundStyle(.secondary)
+
+    private func activityMetric(_ title: String, icon: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: icon).font(Veyra.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.67)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8).padding(.vertical, 7)
+            .background(Veyra.insetSurface, in: RoundedRectangle(cornerRadius: 8))
+    }
+    private func cardHeading(_ title: String, icon: String, color: Color) -> some View {
+        HStack(spacing: 8) {
+            IconTile(icon: icon, color: color, size: 30)
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+        }
     }
     private var activityHint: String {
         if !store.configuration.preferences.connectionMonitoringEnabled { return "连接记录已关闭。" }
@@ -256,21 +285,24 @@ struct OverviewView: View {
         HStack(spacing: 6) {
             Button { store.section = section } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: icon).foregroundStyle(.secondary)
+                    Image(systemName: icon).foregroundStyle(Veyra.accentLabel(in: colorScheme))
                     Text(title)
-                    Text("\(count)").monospacedDigit().foregroundStyle(.secondary)
                     Spacer(minLength: 0)
-                }.padding(.vertical, 14).contentShape(Rectangle())
+                    Text("\(count)").font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                }.padding(.vertical, 10).contentShape(Rectangle())
             }.buttonStyle(.plain)
-            Button(action: add) { Image(systemName: "plus").frame(width: 24, height: 26) }
-                .buttonStyle(.borderless).disabled(store.isReadOnly || store.connectionActionBusy)
+            Button(action: add) { Image(systemName: "plus") }
+                .veyraAction(.icon).disabled(store.isReadOnly || store.connectionActionBusy)
                 .accessibilityLabel("添加\(title)")
-        }.padding(.horizontal, 12).frame(maxWidth: .infinity)
+        }.padding(.horizontal, 10).frame(maxWidth: .infinity)
+            .background(Veyra.surface, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Veyra.separator, lineWidth: 0.5))
     }
 }
 
 
 struct ProxiesView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: AppStore
     @State private var selectedSource: UUID?
     @State private var search = ""
@@ -304,15 +336,15 @@ struct ProxiesView: View {
                         else { Image(systemName: "speedometer") }
                         Text(batchRunning ? "测速中…" : "批量测速")
                     }.font(Veyra.body.weight(.medium))
-                }.buttonStyle(VeyraControlStyle(appearance: .outlined, height: 32))
+                }.veyraAction()
                     .disabled(locked || store.isSampleWorkspace || nodes.isEmpty)
                 Menu {
                     Button("添加订阅…") { store.showSubscriptionImport = true }
                     Button("导入节点…") { store.showNodeImport = true }
                     Button("手动添加…") { store.proxyToEdit = ProxyEndpoint(name: "", host: "") }
                 } label: { Label("添加", systemImage: "plus") }
-                    .disabled(locked).fixedSize()
-            }.controlSize(.small)
+                    .menuStyle(.button).veyraAction(.primary).disabled(locked).fixedSize()
+            }.controlSize(.regular)
             HStack(alignment: .top, spacing: 0) {
                 sourceList.frame(width: 175)
                 Divider()
@@ -343,8 +375,8 @@ struct ProxiesView: View {
                                  count: store.configuration.proxies.filter { $0.sourceID == item.id }.count)
                 }
                 Button { store.showSubscriptionImport = true } label: {
-                    Label("添加订阅", systemImage: "plus").font(Veyra.caption).padding(8)
-                }.buttonStyle(.plain).foregroundStyle(Veyra.accent).disabled(locked)
+                    Label("添加订阅", systemImage: "plus")
+                }.veyraAction().disabled(locked)
             }.padding(9).frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
@@ -417,7 +449,7 @@ struct ProxiesView: View {
                     Divider()
                     Button("移除订阅…", role: .destructive) { deletingSource = source }
                 } label: { Image(systemName: "ellipsis").frame(width: 22) }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(locked)
+                    .menuStyle(.button).menuIndicator(.hidden).veyraAction(.icon).fixedSize().disabled(locked)
             }
             if let date = source.updatedAt {
                 Text("更新于 \(date.formatted(date: .abbreviated, time: .shortened))")
@@ -432,7 +464,7 @@ struct ProxiesView: View {
         return Button { Task { _ = await store.refreshSubscription(source) } } label: {
             if refreshing { ProgressView().controlSize(.mini).accessibilityLabel("更新中") }
             else { Label("更新", systemImage: "arrow.clockwise") }
-        }.buttonStyle(VeyraControlStyle(appearance: .outlined))
+        }.veyraAction()
             .disabled(locked || refreshing || store.isSampleWorkspace || source.urlReference == nil)
     }
 
@@ -445,8 +477,8 @@ struct ProxiesView: View {
             }
             let eligible = nodes.filter { group.members.contains($0.id) }
             Button { test(eligible) } label: {
-                Label("组内测速", systemImage: "speedometer").font(Veyra.caption.weight(.medium))
-            }.buttonStyle(VeyraControlStyle(appearance: .outlined))
+                Label("组内测速", systemImage: "speedometer")
+            }.veyraAction()
                 .disabled(locked || store.isSampleWorkspace || eligible.isEmpty)
         }.padding(.horizontal, 15).padding(.vertical, 8)
             .background(Veyra.accent.opacity(selected ? 0.12 : 0.04))
@@ -459,14 +491,14 @@ struct ProxiesView: View {
                 _ = store.chooseProxyAndConnect(node.id)
             }.help("\(node.host):\(node.port)")
             Button { Task { await store.testProxy(node) } } label: { latency(node) }
-                .buttonStyle(VeyraControlStyle(appearance: .outlined))
+                .veyraAction()
                 .disabled(locked || store.isSampleWorkspace || store.nodeTests[node.id]?.testing == true)
                 .help(latencyHelp(node)).accessibilityLabel("测速 \(node.name)，\(store.nodeStatusText(node.id))")
             Menu {
                 Button("编辑节点…") { store.proxyToEdit = node }
                 Button("删除节点…", role: .destructive) { deletingNode = node }
             } label: { Image(systemName: "ellipsis").frame(width: 22, height: 29) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(locked)
+                .menuStyle(.button).menuIndicator(.hidden).veyraAction(.icon).fixedSize().disabled(locked)
         }.padding(.horizontal, 15).padding(.vertical, 8)
             .background(selected ? Veyra.accent.opacity(0.08) : .clear)
             .overlay(alignment: .bottom) { Divider().padding(.leading, 45) }
@@ -494,7 +526,7 @@ struct ProxiesView: View {
         let result = store.nodeTests[node.id].flatMap { $0.testedProxy == node ? $0 : nil }
         let text = store.nodeStatusText(node.id)
         let succeeded = result?.milliseconds != nil
-        let color: Color = succeeded ? .green : (result?.message == nil || text == "已取消" ? Veyra.accent : .orange)
+        let color: Color = succeeded ? Veyra.accentLabel(in: colorScheme) : (result?.message == nil || text == "已取消" ? .secondary : .orange)
         return HStack(spacing: 5) {
             if result?.testing == true { ProgressView().controlSize(.mini) }
             else {
@@ -504,7 +536,7 @@ struct ProxiesView: View {
             Text(text == "未测试" ? "测速" : text)
                 .monospacedDigit().lineLimit(1)
                 .foregroundStyle(text == "未测试" ? Color.primary : Color.secondary)
-        }.font(Veyra.body.weight(.medium)).frame(minWidth: 63)
+        }
     }
 
     private func latencyHelp(_ node: ProxyEndpoint) -> String {
@@ -539,14 +571,14 @@ struct ProfilesView: View {
                 Text("\(store.configuration.profiles.count) 个场景").font(Veyra.caption).foregroundStyle(.secondary)
                 Spacer()
                 if !store.configuration.profiles.isEmpty {
-                    Button { store.section = .automation } label: { Label("自动切换", systemImage: "bolt") }
+                    Button { store.section = .automation } label: { Label("自动切换", systemImage: "bolt") }.veyraAction()
                 }
-                Button { store.newProfile() } label: { Label("新建场景", systemImage: "plus") }.disabled(mutationDisabled)
+                Button { store.newProfile() } label: { Label("新建场景", systemImage: "plus") }.veyraAction(.primary).disabled(mutationDisabled)
             }.controlSize(.small)
             if store.configuration.profiles.isEmpty {
                 VStack(spacing: 0) {
                     EmptyState(icon: "square.stack.3d.up", title: "创建第一份场景", detail: "为一组默认出口、分流规则与 DNS 保存一个名字。")
-                    Button("新建场景") { store.newProfile() }.buttonStyle(.borderedProminent).disabled(mutationDisabled)
+                    Button("新建场景") { store.newProfile() }.veyraAction(.primary).disabled(mutationDisabled)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 NativePageScroll {
@@ -572,7 +604,7 @@ struct ProfilesView: View {
                         if selected { Text("编辑中").font(Veyra.caption).foregroundStyle(Veyra.accent).fixedSize() }
                         if running {
                             Label("运行中", systemImage: "circle.fill").font(Veyra.caption)
-                                .foregroundStyle((store.networkAccess.phase == .verifiedLocal || store.networkAccess.phase == .verifiedSystem) && store.networkAccess.profileID == profile.id ? Color.green : Veyra.accent)
+                                .foregroundStyle(Veyra.accent)
                                 .fixedSize()
                         }
                     }
@@ -587,8 +619,8 @@ struct ProfilesView: View {
                 HStack(spacing: 7) {
                     Button(selected ? "编辑" : "选择编辑") {
                         if selected { store.profileToEdit = profile } else { store.selectProfile(profile.id) }
-                    }.disabled(mutationDisabled)
-                    Button("应用") { store.activateProfile(profile.id) }
+                    }.veyraAction().disabled(mutationDisabled)
+                    Button("应用") { store.activateProfile(profile.id) }.veyraAction()
                         .disabled(mutationDisabled || store.isSampleWorkspace || !store.enginesAvailable)
                     Menu {
                         Button("编辑场景…") { store.profileToEdit = profile }
@@ -599,7 +631,7 @@ struct ProfilesView: View {
                         Divider()
                         Button("删除场景…", role: .destructive) { deleting = profile }.disabled(running)
                     } label: { Image(systemName: "ellipsis").frame(width: 22, height: 26) }
-                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(mutationDisabled)
+                        .menuStyle(.button).menuIndicator(.hidden).veyraAction(.icon).fixedSize().disabled(mutationDisabled)
                 }.controlSize(.small)
             }.frame(minHeight: 54)
         }
@@ -632,8 +664,8 @@ struct ProfileEditor: View {
                             }
                         }.fixedSize()
                     }
-                    Picker("颜色", selection: Binding(get: { profile.tint ?? "blue" }, set: { profile.tint = $0 })) {
-                        Text("蓝色").tag("blue"); Text("绿色").tag("green"); Text("橙色").tag("orange"); Text("粉色").tag("pink"); Text("石墨").tag("gray")
+                    Picker("颜色", selection: Binding(get: { profile.tint == "green" ? "blue" : (profile.tint ?? "blue") }, set: { profile.tint = $0 })) {
+                        Text("蓝色").tag("blue"); Text("橙色").tag("orange"); Text("粉色").tag("pink"); Text("石墨").tag("gray")
                     }
                 }
                 if !store.managesSystemProxy {
@@ -699,7 +731,7 @@ struct WelcomeView: View {
         NativePageScroll {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
-                    VeyraMark(size: 42)
+                    VeyraMark(size: 42, proxyEnabled: store.systemProxyEnabled)
                     VStack(alignment: .leading, spacing: 5) {
                         Text("设置第一条代理连接").font(.system(size: 23, weight: .semibold))
                         Text("用已有的订阅或节点开始，Veyra 会创建第一个场景。")
@@ -715,14 +747,14 @@ struct WelcomeView: View {
                         HStack(spacing: 10) {
                             Button { store.showSubscriptionImport = true } label: {
                                 Label("添加订阅…", systemImage: "antenna.radiowaves.left.and.right")
-                            }.buttonStyle(.borderedProminent)
-                            Button("导入节点…") { store.showNodeImport = true }
+                            }.veyraAction(.primary)
+                            Button("导入节点…") { store.showNodeImport = true }.veyraAction()
                             Spacer()
                             Menu("其他方式") {
                                 Button("导入 Clash 规则…") { store.showClashMigration = true }
                                 Button("手动添加代理…") { setup = .manual }
                                 Button("先创建场景…") { setup = .direct }
-                            }.fixedSize()
+                            }.menuStyle(.button).veyraAction().fixedSize()
                         }.disabled(store.isReadOnly || store.connectionActionBusy)
                     }
                 }

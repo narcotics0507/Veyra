@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="veyra-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BFE2FF" />
+      <stop offset="100%" stop-color="#B7EFE3" />
+    </linearGradient>
+    <filter id="veyra-soft-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#1A304A" flood-opacity="0.16" />
+    </filter>
+  </defs>
+
+  <rect x="52" y="52" width="920" height="920" rx="212" fill="url(#veyra-bg)" />
+  <rect x="74" y="74" width="876" height="876" rx="196" fill="none" stroke="#9FD0EA" stroke-opacity="0.55" stroke-width="14" />
+
+  <g filter="url(#veyra-soft-shadow)">
+    <path d="M 736 286 C 764 272, 790 298, 772 324 L 570 742 C 556 772, 512 768, 502 736 L 456 584 L 296 540 C 264 530, 260 488, 290 472 Z" fill="#FFFDF9" />
+    <path d="M 766 294 L 456 584 L 502 736 C 510 752, 522 752, 532 738 L 560 672 L 538 614 Z" fill="#65A8E8" opacity="0.15" />
+  </g>
+</svg>

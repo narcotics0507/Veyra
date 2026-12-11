@@ -4,6 +4,7 @@ import NetworkPolicy
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var tab = "general"
     @State private var mixedPort = ""
     @State private var httpPort = ""
@@ -18,13 +19,14 @@ struct SettingsView: View {
     private var stopped: Bool { !store.runtimeOperation && !store.hasActiveRuntime && !store.hasSystemCaptureSession && (store.runtimeStatus == nil || store.runtimeStatus?.state == .stopped) }
 
     var body: some View {
+        let formShape = RoundedRectangle(cornerRadius: Veyra.radius, style: .continuous)
         VStack(spacing: Veyra.sectionGap) {
             HStack(spacing: 5) {
                 settingsTab("通用", icon: "gearshape", tag: "general")
                 settingsTab("网络", icon: "network", tag: "network")
                 settingsTab("数据与诊断", icon: "doc.text.magnifyingglass", tag: "privacy")
                 settingsTab("关于", icon: "info.circle", tag: "about")
-            }.padding(4).background(Veyra.surface, in: RoundedRectangle(cornerRadius: 8))
+            }.padding(5).veyraNavigationSurface()
             Group {
                 switch tab {
                 case "network": network
@@ -32,7 +34,10 @@ struct SettingsView: View {
                 case "about": about
                 default: general
                 }
-            }
+            }.scrollContentBackground(.hidden)
+                .background(Veyra.surface, in: formShape)
+                .clipShape(formShape)
+                .overlay(formShape.strokeBorder(Veyra.separator, lineWidth: 0.5))
             InlineError(message: error)
         }.font(Veyra.body).frame(maxWidth: 760).padding(Veyra.pageGutter)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -55,7 +60,7 @@ struct SettingsView: View {
         Button { tab = tag } label: {
             Label(title, systemImage: icon)
                 .lineLimit(1)
-                .foregroundStyle(tab == tag ? Veyra.accent : Color.primary)
+                .foregroundStyle(tab == tag ? Veyra.accentLabel(in: colorScheme) : Color.primary)
         }.buttonStyle(VeyraControlStyle(appearance: tab == tag ? .selected : .quiet, height: 32, horizontalPadding: 11))
             .accessibilityAddTraits(tab == tag ? .isSelected : [])
     }
@@ -74,7 +79,7 @@ struct SettingsView: View {
                     Text(store.automationStatusText).font(Veyra.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("管理自动化") { store.section = .automation }
-                        .buttonStyle(VeyraControlStyle(appearance: .outlined))
+                        .veyraAction()
                 }
             }
             Section("使用范围") {
@@ -96,8 +101,8 @@ struct SettingsView: View {
                 LabeledContent("当前状态", value: store.networkAccess.title)
                 FieldCaption(text: store.systemSetupMessage ?? "保存意向不等于安装或启用。旧工作区不会因升级自动申请权限；需要明确选择配套安装包并完成系统服务检查。")
                 HStack {
-                    Button("选择配套安装包…") { store.chooseSystemServiceInstaller() }
-                    Button("检查并使用系统接入") { store.completeSystemAccessSetup() }
+                    Button("选择配套安装包…") { store.chooseSystemServiceInstaller() }.veyraAction()
+                    Button("检查并使用系统接入") { store.completeSystemAccessSetup() }.veyraAction()
                 }.disabled(store.isReadOnly || store.isSampleWorkspace || store.connectionActionBusy || store.hasActiveRuntime)
                 if store.usesSystemTunnel {
                     LabeledContent("保护范围", value: "武装期间全局保护")
@@ -108,12 +113,12 @@ struct SettingsView: View {
                         .disabled(!stopped || store.isReadOnly)
                 }
                 HStack {
-                    Button("断开管理并保留保护") { store.stopManagedRuntime() }
+                    Button("断开管理并保留保护") { store.stopManagedRuntime() }.veyraAction()
                         .disabled(!store.hasSystemCaptureSession || store.connectionActionBusy || store.isReadOnly)
-                    Button("解除网络保护…", role: .destructive) { store.requestUnlockNetworkProtection() }
+                    Button("解除网络保护…", role: .destructive) { store.requestUnlockNetworkProtection() }.veyraAction()
                         .disabled(!store.systemProtectionNeedsUnlock || store.connectionActionBusy || store.isReadOnly)
                     if store.usesSystemTunnel {
-                        Button("改用本地代理") { store.useLegacyLocalProxyMode() }
+                        Button("改用本地代理") { store.useLegacyLocalProxyMode() }.veyraAction()
                             .disabled(!stopped || store.systemProtectionNeedsUnlock || store.isReadOnly)
                     }
                 }
@@ -141,8 +146,8 @@ struct SettingsView: View {
                 HStack {
                     Text("127.0.0.1 · 端口 1024–65535，且互不相同").font(Veyra.caption).foregroundStyle(.secondary)
                     Spacer()
-                    if saved { Label("已保存", systemImage: "checkmark").font(Veyra.caption).foregroundStyle(.green) }
-                    Button("保存端口") { savePorts() }.disabled(!portsDirty)
+                    if saved { Label("已保存", systemImage: "checkmark").font(Veyra.caption).foregroundStyle(Veyra.accentLabel(in: colorScheme)) }
+                    Button("保存端口") { savePorts() }.veyraAction(.primary).disabled(!portsDirty)
                 }
             }.disabled(!stopped || store.isReadOnly)
             if !stopped {
@@ -150,8 +155,8 @@ struct SettingsView: View {
             }
             Section {
                 DisclosureGroup("诊断工具") {
-                    Button("查看脱敏配置…") { store.showConfiguration = true }
-                    Button("检查本地服务") { store.revalidateManagedRuntime() }.disabled(store.runtimeOperation || store.runtimeStatus?.state != .running)
+                    Button("查看脱敏配置…") { store.showConfiguration = true }.veyraAction()
+                    Button("检查本地服务") { store.revalidateManagedRuntime() }.veyraAction().disabled(store.runtimeOperation || store.runtimeStatus?.state != .running)
                     FieldCaption(text: "服务检查不代表远端代理可用；出口实测在代理页面执行。")
                 }
             }
@@ -169,33 +174,33 @@ struct SettingsView: View {
             Section("问题反馈") {
                 Button { store.exportSupportLog() } label: {
                     Label("导出诊断日志…", systemImage: "square.and.arrow.up")
-                }
+                }.veyraAction()
                 FieldCaption(text: "可附在 GitHub Issue。日志只记录版本、连接状态和最近的诊断事件。")
             }
             Section("配置备份") {
                 LabeledContent("保存范围", value: store.isSampleWorkspace ? "临时示例，不保存" : "仅此 Mac")
                 FieldCaption(text: "备份场景、分流规则、DNS 和节点设置。恢复备份会替换当前保存的配置。")
                 HStack {
-                    Button { store.exportConfiguration() } label: { Label("备份配置…", systemImage: "square.and.arrow.up") }
-                    Button { store.importConfiguration() } label: { Label("恢复配置备份…", systemImage: "square.and.arrow.down") }
+                    Button { store.exportConfiguration() } label: { Label("备份配置…", systemImage: "square.and.arrow.up") }.veyraAction()
+                    Button { store.importConfiguration() } label: { Label("恢复配置备份…", systemImage: "square.and.arrow.down") }.veyraAction()
                         .disabled(store.isReadOnly || store.runtimeOperation || store.importBusy || store.bulkCommitInFlight)
                 }
                 DisclosureGroup("备份详情") {
                     FieldCaption(text: "密码、UUID 与订阅地址独立保存在当前账户的本地数据中，不包含在默认导出中。")
-                    Button("在 Finder 中显示本地配置") { NSWorkspace.shared.activateFileViewerSelecting([store.configurationStore.url]) }
+                    Button("在 Finder 中显示本地配置") { NSWorkspace.shared.activateFileViewerSelecting([store.configurationStore.url]) }.veyraAction()
                         .disabled(store.isSampleWorkspace)
                 }
             }
             Section("示例与恢复") {
                 if store.isSampleWorkspace {
-                    Button("返回我的工作区") { store.leaveExampleMode() }.disabled(store.demoMode)
+                    Button("返回我的工作区") { store.leaveExampleMode() }.veyraAction().disabled(store.demoMode)
                 } else {
-                    Button("浏览示例工作区…") { confirmExample = true }
+                    Button("浏览示例工作区…") { confirmExample = true }.veyraAction()
                         .disabled(store.runtimeOperation || store.runtimeStatus?.state == .running || store.bulkCommitInFlight)
                 }
                 if store.isReadOnly {
                     FieldCaption(text: "配置读取失败时保持只读，不覆盖原始文件。")
-                    Button("新建工作区…") { confirmRecovery = true }.disabled(!store.loadFailed || store.shutdownInProgress)
+                    Button("新建工作区…") { confirmRecovery = true }.veyraAction().disabled(!store.loadFailed || store.shutdownInProgress)
                 }
             }
         }.formStyle(.grouped)
@@ -205,7 +210,7 @@ struct SettingsView: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    VeyraMark(size: 36)
+                    VeyraMark(size: 36, proxyEnabled: store.systemProxyEnabled)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Veyra").fontWeight(.semibold)
                         Text("本地代理、分流规则与域名解析").font(Veyra.caption).foregroundStyle(.secondary)
@@ -225,11 +230,11 @@ struct SettingsView: View {
                         FieldCaption(text: status)
                     }
                     HStack {
-                        Button("检查更新") { Task { await store.checkForReleaseUpdate(using: updater) } }
+                        Button("检查更新") { Task { await store.checkForReleaseUpdate(using: updater) } }.veyraAction()
                             .disabled(store.releaseUpdate.busy || store.isSampleWorkspace)
                         if let candidate = store.releaseUpdate.candidate {
                             Button("更新至 \(candidate.manifest.version)") { Task { await store.installAvailableUpdate() } }
-                                .buttonStyle(.borderedProminent)
+                                .veyraAction(.primary)
                                 .disabled(store.connectionActionBusy || store.isReadOnly)
                         }
                     }

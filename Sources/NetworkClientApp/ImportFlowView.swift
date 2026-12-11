@@ -91,14 +91,14 @@ struct SingleImportFlowSheet: View {
             Divider()
             HStack(spacing: 8) {
                 if reviewing {
-                    Button("返回输入") { store.resetNodeImportPreview(); error = nil; focusInput() }
+                    Button("返回输入") { store.resetNodeImportPreview(); error = nil; focusInput() }.veyraAction()
                         .disabled(store.importBusy)
                 }
                 Spacer(minLength: 0)
                 Button("取消") { if dirty { confirmCancel = true } else { cancel() } }
-                    .keyboardShortcut(.cancelAction).disabled(reviewing && store.importBusy)
+                    .keyboardShortcut(.cancelAction).veyraAction().disabled(reviewing && store.importBusy)
                 Button(reviewing ? (store.needsSetup ? "创建配置并导入" : "导入节点") : (input == "subscription" ? "获取并检查" : "检查节点")) { proceed() }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(!canProceed)
+                    .veyraAction(.primary).keyboardShortcut(.defaultAction).disabled(!canProceed)
             }.padding(.horizontal, 16).padding(.vertical, 10)
         }.font(Veyra.body).frame(width: 560, height: reviewing ? 570 : input == "subscription" ? 440 : input == "file" ? 420 : 520).background(Veyra.canvas)
             .interactiveDismissDisabled(dirty)
@@ -153,7 +153,7 @@ struct SingleImportFlowSheet: View {
                 Text("打开节点配置文件").fontWeight(.semibold)
                 Text("支持 Clash YAML、节点链接与 Base64 列表；只读取节点。")
                     .font(Veyra.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                Button("选择文件…") { error = nil; store.previewNodeFile() }
+                Button("选择文件…") { error = nil; store.previewNodeFile() }.veyraAction()
             }.padding(.vertical, 28).frame(maxWidth: .infinity)
         }
     }
@@ -195,7 +195,7 @@ struct SingleImportFlowSheet: View {
                         Button("移到订阅地址栏") {
                             guard subscriptionURL.isEmpty else { return }
                             subscriptionURL = subscriptionName; subscriptionName = ""; focusedInput = .address
-                        }.disabled(!subscriptionURL.isEmpty)
+                        }.veyraAction().disabled(!subscriptionURL.isEmpty)
                         if !subscriptionURL.isEmpty { FieldCaption(text: "地址栏已有内容，请手动确认；不会覆盖或自动发送。") }
                     }
                 }
@@ -255,7 +255,7 @@ struct SingleImportFlowSheet: View {
                     // Do not build this from labels, issue messages, hosts, or raw input.
                     NSPasteboard.general.setString("Veyra \(version)\n" + preview.safeDiagnosticText, forType: .string)
                     diagnosticCopied = true
-                }
+                }.veyraAction()
                 FieldCaption(text: "诊断仅含数量、已知字段和类型，不含地址、节点名或凭据。")
             }.padding(16)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
