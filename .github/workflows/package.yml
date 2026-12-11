@@ -40,6 +40,10 @@ jobs:
             exit 1
           fi
           printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Fetch and verify pinned engines
+        env:
+          VEYRA_ENGINE_GITHUB_TOKEN: ${{ github.token }}
+        run: bash Scripts/fetch-engines.sh
       - name: Build and verify the installer
         shell: bash
         env:
@@ -53,7 +57,7 @@ jobs:
             exit 1
           fi
           swift package resolve --force-resolved-versions
-          bash Scripts/build-app.sh release --fetch-engines
+          bash Scripts/build-app.sh release
           .build/Veyra.app/Contents/MacOS/Veyra --product-checks
           /usr/bin/codesign --verify --deep --strict .build/Veyra.app
       - name: Collect the installer and corresponding sources

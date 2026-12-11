@@ -12,6 +12,7 @@ import sys
 import tarfile
 import tempfile
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 ARCHIVE_CAP = 128 * 1024 * 1024
 EXPANDED_CAP = 512 * 1024 * 1024
@@ -79,12 +80,21 @@ def isolated(parent, name):
     return Path(tempfile.mkdtemp(prefix=name + ".", dir=directory(parent)))
 
 
-def download(url, parent, name, cap=ARCHIVE_CAP):
+def download(url, parent, name, cap=ARCHIVE_CAP, *, github_token=None):
     target = isolated(parent, name) / ("release.json" if name.endswith("metadata") else "archive")
     print(f"Downloading official URL: {url}", flush=True)
-    subprocess.run(["/usr/bin/curl", "--fail", "--location", "--silent", "--show-error",
-                    "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
-                    "--max-time", "300", "--max-filesize", str(cap), "--output", str(target), url], check=True)
+    command = ["/usr/bin/curl", "--disable", "--fail", "--location", "--silent", "--show-error",
+               "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
+               "--max-time", "300", "--max-filesize", str(cap), "--output", str(target)]
+    headers = None
+    if github_token:
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or parsed.netloc != "api.github.com" or not parsed.path.startswith("/repos/"):
+            fail("GitHub API authentication requires an official repository API URL")
+        # curl keeps Authorization on the original host when following a source archive redirect.
+        command.extend(["--header", "@-"])
+        headers = f"Authorization: Bearer {github_token}\n"
+    subprocess.run([*command, url], input=headers, text=True, check=True)
     if regular(target).stat().st_size > cap:
         fail(f"Download exceeds size cap: {target}")
     return target
@@ -287,12 +297,14 @@ def bundle_final_record(root, app):
 
 
 def fetch(root, manifest, args):
+    github_token = os.environ.pop("VEYRA_ENGINE_GITHUB_TOKEN", None)
     checks = {"schemaVersion": 1, "platform": PLATFORM, "generatedAt": datetime.now(timezone.utc).isoformat(), "engines": {}}
     sources = {"schemaVersion": 1, "sources": []}
     for engine in manifest["engines"]:
         name = engine["id"]
         spec = engine["platforms"][PLATFORM]
-        metadata_path = download(engine["releaseMetadataURL"], root / ".build/engine-downloads", name + "-metadata", 8 * 1024 * 1024)
+        metadata_path = download(engine["releaseMetadataURL"], root / ".build/engine-downloads",
+                                 name + "-metadata", 8 * 1024 * 1024, github_token=github_token)
         metadata = read_json(metadata_path)
         if metadata["tag_name"] != engine["releaseTag"] or metadata["draft"] or metadata["prerelease"]:
             fail(f"Not the expected official stable release: {name}")
@@ -321,7 +333,8 @@ def fetch(root, manifest, args):
         if metadata["tarball_url"] != engine["source"]["url"]:
             fail(f"Unexpected source URL in official metadata: {name}")
         source_supplied = getattr(args, name + "_source")
-        source_archive = Path(source_supplied).resolve() if source_supplied else download(engine["source"]["url"], root / ".build/engine-sources", name + "-download")
+        source_archive = Path(source_supplied).resolve() if source_supplied else download(
+            engine["source"]["url"], root / ".build/engine-sources", name + "-download", github_token=github_token)
         if shasum(source_archive) != engine["source"]["observedSHA256"]:
             fail(f"Source archive differs from locally observed source hash for {name}; stop for review (this is not an upstream authentication checksum)")
         sources["sources"].append(record_sources(root, engine, source_archive))
