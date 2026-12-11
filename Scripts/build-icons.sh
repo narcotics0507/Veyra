@@ -14,9 +14,8 @@ iconutil -c icns "$stage/off.iconset" -o "$resources/$app_icon"
 iconutil -c icns "$stage/on.iconset" -o "$resources/VeyraProxyOn.icns"
 
 for state in Off On; do
-    template="VeyraMenuBar$state"
-    sips -s format png "$root/Resources/$template.svg" --out "$resources/$template.png" >/dev/null
-    # Render the vector at twice the size rather than enlarging a raster image.
-    sed 's/width="18" height="18"/width="36" height="36"/' "$root/Resources/$template.svg" > "$stage/$template@2x.svg"
-    sips -s format png "$stage/$template@2x.svg" --out "$resources/$template@2x.png" >/dev/null
+    artwork="$root/Resources/VeyraAppIcon.png"
+    if [[ "$state" == On ]]; then artwork="$root/Resources/VeyraProxyOn.png"; fi
+    sips -z 18 18 "$artwork" --out "$resources/VeyraMenuBar$state.png" >/dev/null
+    sips -z 36 36 "$artwork" --out "$resources/VeyraMenuBar$state@2x.png" >/dev/null
 done

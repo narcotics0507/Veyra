@@ -71,11 +71,11 @@ struct NetworkClientApp: App {
             _ = store.commitPreferences(preferences)
             scenePresentation.refresh()
         })) {
-            VeyraMenuBarContent().environmentObject(store)
+            VeyraMenuBarContent(state: scenePresentation.snapshot.menu, store: store)
         } label: {
             (VeyraIcons.menuBar(proxyEnabled: scenePresentation.snapshot.systemProxyEnabled).map { Image(nsImage: $0) }
                 ?? Image(systemName: "paperplane"))
-                .renderingMode(.template)
+                .renderingMode(.original)
                 .accessibilityLabel("Veyra：\(scenePresentation.snapshot.runtimeTitle)")
         }
     }
@@ -98,19 +98,23 @@ private struct VeyraRootView: View {
     }
 }
 
-private struct VeyraMenuBarContent: View {
-    @EnvironmentObject private var store: AppStore
+struct VeyraMenuBarContent: View {
+    let state: AppScenePresentation.MenuState
+    // Use the store for actions only. Observing its traffic samples recreates a tracking submenu.
+    let store: AppStore
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         Button("显示 Veyra") { openWindow(id: "main"); NSApplication.shared.activate(ignoringOtherApps: true) }
             .keyboardShortcut("0")
-        Toggle("系统代理", isOn: Binding(get: { store.systemProxyEnabled }, set: { store.setSystemProxy($0) }))
-            .disabled(!store.managesSystemProxy || store.connectionActionBusy || (!store.systemProxyEnabled && !store.canStart))
-        Menu("切换场景") {
-            ForEach(store.configuration.profiles) { profile in
-                Button(profile.name) { store.activateProfile(profile.id) }
-            }
-        }.disabled(store.configuration.profiles.isEmpty || store.connectionActionBusy || store.isSampleWorkspace)
+        Toggle("系统代理", isOn: Binding(get: { state.proxyEnabled }, set: { store.setSystemProxy($0) }))
+            .disabled(!state.canToggleProxy)
+        Menu(state.switchTitle) {
+            Picker("场景", selection: Binding(get: { state.current?.id }, set: { id in
+                if let id, !store.connectionActionBusy { store.activateProfile(id) }
+            })) {
+                ForEach(state.choices) { choice in Text(choice.name).tag(Optional(choice.id)) }
+            }.pickerStyle(.inline).labelsHidden()
+        }.disabled(!state.canSwitchScene)
         Divider()
         SettingsLink { Text("设置") }
         Button("退出") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")

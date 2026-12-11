@@ -8,13 +8,13 @@ enum VeyraIcons {
         .flatMap(NSImage.init(contentsOf:))
     private static let on = Bundle.main.url(forResource: "VeyraProxyOn", withExtension: "icns")
         .flatMap(NSImage.init(contentsOf:))
-    private static let menuOff = loadTemplate(named: "VeyraMenuBarOff")
-    private static let menuOn = loadTemplate(named: "VeyraMenuBarOn")
+    private static let menuOff = loadMenuArtwork(named: "VeyraMenuBarOff")
+    private static let menuOn = loadMenuArtwork(named: "VeyraMenuBarOn")
 
     static func app(proxyEnabled: Bool) -> NSImage? { proxyEnabled ? (on ?? off) : off }
     static func menuBar(proxyEnabled: Bool) -> NSImage? { proxyEnabled ? menuOn : menuOff }
 
-    private static func loadTemplate(named name: String) -> NSImage? {
+    private static func loadMenuArtwork(named name: String) -> NSImage? {
         let size = NSSize(width: 18, height: 18)
         let image = NSImage(size: size)
         for suffix in ["", "@2x"] {
@@ -23,7 +23,7 @@ enum VeyraIcons {
             rep.size = size
             image.addRepresentation(rep)
         }
-        image.isTemplate = true
+        image.isTemplate = false
         return image
     }
 }

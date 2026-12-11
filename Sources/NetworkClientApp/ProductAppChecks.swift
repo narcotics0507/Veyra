@@ -21,9 +21,10 @@ enum ProductAppChecks {
                              VeyraIcons.app(proxyEnabled: true) !== VeyraIcons.app(proxyEnabled: false),
                              "the system proxy uses a distinct bundled Dock icon")
             for enabled in [false, true] {
-                let template = VeyraIcons.menuBar(proxyEnabled: enabled)
-                try checks.check(template?.isTemplate == true && template?.size.width == 18 &&
-                                 template?.representations.count == 2, "each menu state supplies a native 18 pt Retina template")
+                let icon = VeyraIcons.menuBar(proxyEnabled: enabled)
+                try checks.check(icon?.isTemplate == false && icon?.size.width == 18 &&
+                                 icon?.representations.map(\.pixelsWide).sorted() == [18, 36],
+                                 "each menu state preserves original colour at standard and Retina scale")
             }
         }
         checks.count += try AppScenePresentationChecks.run()

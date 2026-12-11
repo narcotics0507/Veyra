@@ -107,6 +107,30 @@ enum AppScenePresentationChecks {
         scene.refresh()
         try require(iconStates == [false, true, false] && !scene.snapshot.systemProxyEnabled,
                     "the Dock and menu scene follow each committed proxy state transition once")
+        let office = NetworkProfile(name: "办公")
+        let away = NetworkProfile(name: "外出")
+        var workspace = store.configuration
+        workspace.profiles = [office, away]
+        workspace.selectedProfileID = office.id
+        store.configuration = workspace
+        scene.refresh()
+        try require(scene.snapshot.menu.current?.id == office.id && scene.snapshot.menu.switchTitle == "切换场景 · 办公",
+                    "the stopped menu shows the selected scene")
+        store.appliedProfile = office
+        store.systemProxyEnabled = true
+        store.configuration.selectedProfileID = away.id
+        scene.refresh()
+        try require(scene.snapshot.menu.current?.id == office.id, "editing another scene does not move the running checkmark")
+        let runningPublications = scenePublications
+        for tick in 1...32 {
+            store.trafficDownText = "\(tick) KB/s"
+            scene.refresh()
+        }
+        try require(scenePublications == runningPublications, "live traffic does not invalidate an open scene menu")
+        store.appliedProfile = away
+        scene.refresh()
+        try require(scene.snapshot.menu.choices.map(\.id) == [office.id, away.id] && scene.snapshot.menu.current?.id == away.id,
+                    "a committed scene switch updates the checkmark by identity")
         return passed
     }
 
