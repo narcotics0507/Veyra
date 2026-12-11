@@ -70,6 +70,7 @@ struct RuleEditor: View {
             return MonitorApplication.resolve(path).name
         }
         if rule.match.kind == .all { return "所有连接" }
+        if rule.match.kind == .mihomo { return String(rule.match.value.prefix(80)) }
         return rule.match.value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -133,7 +134,19 @@ struct RuleEditor: View {
                         }
                         EditorFieldMessage(message: rule.match.value.isEmpty ? nil : issue(".match"))
                     case .other:
-                        FieldCaption(text: "默认匹配所有连接。可以在更多选项里限定端口和协议。")
+                        Toggle("使用 Mihomo 条件", isOn: Binding(get: { rule.match.kind == .mihomo }, set: { enabled in
+                            rule.match = RuleMatch(kind: enabled ? .mihomo : .all, value: "")
+                            rule.dnsPolicyID = nil
+                            port = ""
+                        }))
+                        if rule.match.kind == .mihomo {
+                            TextField("Mihomo 匹配条件", text: $rule.match.value, prompt: Text("GEOSITE,cn"), axis: .vertical)
+                                .focused($focus, equals: .match)
+                            FieldCaption(text: "填写条件，例如 GEOSITE,cn 或 GEOIP,CN。连接方式在下方选择。")
+                            EditorFieldMessage(message: rule.match.value.isEmpty ? nil : issue(".match"))
+                        } else {
+                            FieldCaption(text: "默认匹配所有连接。可以在更多选项里限定端口和协议。")
+                        }
                     }
                 }
                 Section("连接方式") {
@@ -166,20 +179,24 @@ struct RuleEditor: View {
                         if category == .ip {
                             Toggle("先解析域名再匹配 IP", isOn: Binding(get: { rule.match.noResolve == false }, set: { rule.match.noResolve = !$0 }))
                         }
-                        TextField("目标端口", text: $port, prompt: Text("可选，1–65535")).focused($focus, equals: .port)
-                            .disabled(draft.captureAllAppTraffic == true)
-                        EditorFieldMessage(message: portValid || port.isEmpty ? nil : "目标端口应为 1–65535 之间的整数。")
-                        Picker("传输协议", selection: $rule.match.transport) {
-                            Text("不限").tag(TrafficProtocol.any); Text("TCP").tag(TrafficProtocol.tcp); Text("UDP").tag(TrafficProtocol.udp)
-                        }.disabled(draft.captureAllAppTraffic == true)
+                        if rule.match.kind != .mihomo {
+                            TextField("目标端口", text: $port, prompt: Text("可选，1–65535")).focused($focus, equals: .port)
+                                .disabled(draft.captureAllAppTraffic == true)
+                            EditorFieldMessage(message: portValid || port.isEmpty ? nil : "目标端口应为 1–65535 之间的整数。")
+                            Picker("传输协议", selection: $rule.match.transport) {
+                                Text("不限").tag(TrafficProtocol.any); Text("TCP").tag(TrafficProtocol.tcp); Text("UDP").tag(TrafficProtocol.udp)
+                            }.disabled(draft.captureAllAppTraffic == true)
+                        }
                         TextField("优先级", text: $priority, prompt: Text("0–1000000")).focused($focus, equals: .priority)
                         EditorFieldMessage(message: priorityValid || priority.isEmpty ? nil : "优先级应为 0–1000000 之间的整数。")
-                        Picker("DNS 绑定", selection: $rule.dnsPolicyID) {
-                            Text("按域名选择").tag(Optional<UUID>.none)
-                            ForEach(store.profile?.dnsPolicies ?? []) { Text($0.name).tag(Optional($0.id)) }
-                        }
-                        DisclosureGroup("添加 DNS 策略", isExpanded: $creatingDNS) {
-                            ContextualDNSCreation { id in rule.dnsPolicyID = id; creatingDNS = false }
+                        if rule.match.kind != .mihomo {
+                            Picker("DNS 绑定", selection: $rule.dnsPolicyID) {
+                                Text("按域名选择").tag(Optional<UUID>.none)
+                                ForEach(store.profile?.dnsPolicies ?? []) { Text($0.name).tag(Optional($0.id)) }
+                            }
+                            DisclosureGroup("添加 DNS 策略", isExpanded: $creatingDNS) {
+                                ContextualDNSCreation { id in rule.dnsPolicyID = id; creatingDNS = false }
+                            }
                         }
                     }
                 }

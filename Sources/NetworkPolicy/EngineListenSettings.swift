@@ -200,8 +200,9 @@ public struct PreparedGeneration: Codable, Equatable, Sendable {
     public let probeName: String
     public let probeValue: String
     public let controlAccessPath: String?
+    public let requiresGeoData: Bool?
 
-    public init(id: UUID, profileID: UUID, directoryPath: String, mihomoConfigPath: String, coreDNSConfigPath: String, listeners: EngineListenSettings, probeName: String, probeValue: String, controlAccessPath: String? = nil) {
+    public init(id: UUID, profileID: UUID, directoryPath: String, mihomoConfigPath: String, coreDNSConfigPath: String, listeners: EngineListenSettings, probeName: String, probeValue: String, controlAccessPath: String? = nil, requiresGeoData: Bool? = nil) {
         self.id = id
         self.profileID = profileID
         self.directoryPath = directoryPath
@@ -211,5 +212,6 @@ public struct PreparedGeneration: Codable, Equatable, Sendable {
         self.probeName = probeName
         self.probeValue = probeValue
         self.controlAccessPath = controlAccessPath
+        self.requiresGeoData = requiresGeoData
     }
 }

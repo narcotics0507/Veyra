@@ -208,6 +208,10 @@ struct NetworkEngineChecks {
             policy("internalonly.test", .internalOnly), policy("publiconly.test", .publicOnly)
         ])
         let configuration = try ConfigurationCompiler.compile(profile: profile, proxies: [proxy])
+        if packagedLocations != nil {
+            try await checkMihomoRules(suite, profile: profile, proxy: proxy, locations: locations, provider: provider,
+                                       origin: origin.port, excluding: fixturePorts.union(selected.proxyPorts), observations: socksObservations)
+        }
         suite.check("preview contains neither password nor credential reference", !(configuration.mihomo + configuration.coreDNS).contains(secret) && !(configuration.mihomo + configuration.coreDNS).contains(credentialReference))
         do {
             _ = try await RuntimeConfigurationBuilder.prepare(profile: profile, proxies: [proxy], listeners: selected, runtimeRoot: root, credentialProvider: NoEngineCredentials())
@@ -500,6 +504,47 @@ struct NetworkEngineChecks {
             try require(http.count(containing: "wildcard-block-" + nonce) == 0 &&
                         http.count(containing: "wildcard-direct-" + nonce) == 3, "Unexpected origin connections for wildcard rules")
         }
+    }
+
+    @MainActor private static func checkMihomoRules(_ suite: CheckSuite, profile: NetworkProfile, proxy: ProxyEndpoint,
+                                                   locations: EngineLocations, provider: MemoryCredentials, origin: Int,
+                                                   excluding: Set<Int>, observations: SOCKSObservations) async throws {
+        let root = try privateRoot("mihomo-rules")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ports = try listeners(excluding: excluding)
+        var scene = profile
+        scene.defaultAction = .proxy
+        scene.defaultProxyID = proxy.id
+        let conditions = [
+            "GEOSITE,cn", "GEOIP,CN,no-resolve",
+            "AND,((DST-PORT,1/\(origin)),(NOT,((GEOSITE,cn))),(DOMAIN,mail.route.test))"
+        ]
+        scene.rules = conditions.enumerated().map { index, condition in
+            RoutingRule(name: "Native fixture \(index)", priority: index,
+                        match: RuleMatch(kind: .mihomo, value: condition), action: .block)
+        }
+        let prepared = try await RuntimeConfigurationBuilder.prepare(profile: scene, proxies: [proxy], listeners: ports,
+                                                                       runtimeRoot: root, credentialProvider: provider)
+        let host = try HostFixture(locations: locations, root: root)
+        defer { suite.check("native rules fixture leaves no owned engines", host.cleanup()) }
+        let running = try host.request(EngineHostRequest(operation: "apply", generation: prepared))
+        try require(running.error == nil && running.status.state == .running, "Pinned geo databases did not load")
+        let before = observations.snapshot().count
+        suite.test("native rules match Geosite, GeoIP and nested mail conditions before the proxy fallback") {
+            for domain in ["www.baidu.com", "223.5.5.5", "mail.route.test"] {
+                do {
+                    let response = try mixedHTTP(port: ports.mixedPort, domain: domain, destinationPort: origin, path: "/native-block")
+                    try require(response.isEmpty, "Native rule returned origin data for \(domain)")
+                } catch let error as CheckFailure {
+                    guard error.description.contains("Mixed SOCKS connect rejected") || error.description.contains("receive exact frame") else { throw error }
+                }
+            }
+            try require(observations.snapshot().count == before, "A native-rule request reached the fallback proxy")
+            let response = try mixedHTTP(port: ports.mixedPort, domain: "proxy.route.test", destinationPort: origin, path: "/native-fallback")
+            try require(response.contains("origin-"), "An unmatched request did not use its loopback fallback proxy")
+            try require(observations.snapshot().count == before + 1, "Fallback proxy was not observed")
+        }
+        _ = try host.request(EngineHostRequest(operation: "stop"))
     }
 
     @MainActor private static func runHostProtocolChecks(_ suite: CheckSuite, profile: NetworkProfile, proxies: [ProxyEndpoint], locations: EngineLocations, provider: MemoryCredentials, secret: String, credentialReference: String, excluding: Set<Int>) async throws {

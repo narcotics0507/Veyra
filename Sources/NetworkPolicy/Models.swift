@@ -60,7 +60,7 @@ public struct ProxyEndpoint: Identifiable, Codable, Equatable, Sendable {
 }
 
 public enum MatchKind: String, Codable, CaseIterable, Sendable {
-    case domain, domainSuffix, domainWildcard, application, ipCIDR, all
+    case domain, domainSuffix, domainWildcard, application, ipCIDR, all, mihomo
 }
 
 public enum TrafficProtocol: String, Codable, CaseIterable, Sendable {
@@ -347,13 +347,16 @@ public struct PolicyDecision: Equatable, Sendable {
     public var proxyID: UUID?
     public var dnsPolicyID: UUID?
     public var explanation: String
+    public var requiresEngine: Bool
 
-    public init(ruleID: UUID?, ruleName: String, action: RouteAction, proxyID: UUID?, dnsPolicyID: UUID?, explanation: String) {
+    public init(ruleID: UUID?, ruleName: String, action: RouteAction, proxyID: UUID?, dnsPolicyID: UUID?, explanation: String,
+                requiresEngine: Bool = false) {
         self.ruleID = ruleID
         self.ruleName = ruleName
         self.action = action
         self.proxyID = proxyID
         self.dnsPolicyID = dnsPolicyID
         self.explanation = explanation
+        self.requiresEngine = requiresEngine
     }
 }

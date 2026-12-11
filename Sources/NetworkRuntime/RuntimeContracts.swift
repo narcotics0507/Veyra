@@ -33,7 +33,7 @@ public struct ManagedEngineToken: Codable, Equatable, Sendable {
 
 public enum EngineRuntimeError: String, Codable, Error, LocalizedError, Sendable {
     case enginesUnavailable, unsafePath, invalidRequest, messageTooLarge, hostLost, deadlineExceeded, cleanupUnconfirmed
-    case portUnavailable, launchFailed, validationFailed, readinessFailed, snapshotUnavailable, proxyInventoryRequired, busy
+    case portUnavailable, launchFailed, validationFailed, readinessFailed, snapshotUnavailable, proxyInventoryRequired, busy, geoDataUnavailable
     case notLoaded, controlUnavailable, controlResponseInvalid, controlResponseTooLarge
     case proxyProbeTimedOut, proxyProbeUnsuccessful
     public var errorDescription: String? {
@@ -48,6 +48,7 @@ public enum EngineRuntimeError: String, Codable, Error, LocalizedError, Sendable
         case .portUnavailable: "本地端口已被占用，请重新打开系统代理查看占用详情。"
         case .launchFailed: "无法启动代理内核。"
         case .validationFailed: "代理内核无法读取当前规则、DNS 或节点配置。"
+        case .geoDataUnavailable: "地理规则数据库缺失，请使用完整的 Veyra 安装包。"
         case .readinessFailed: "代理内核启动检查未通过，Veyra 已停止这次启动的进程。"
         case .snapshotUnavailable: "之前的连接状态已不可用，请重新连接。"
         case .proxyInventoryRequired: "当前配置缺少需要使用的代理节点。"

@@ -192,9 +192,16 @@ private struct RuleCheckView: View {
                 if let decision {
                     Panel {
                         VStack(alignment: .leading, spacing: 16) {
-                            HStack { Text("匹配结果").fontWeight(.semibold); Spacer(); ActionLabel(action: decision.action) }
+                            HStack {
+                                Text("匹配结果").fontWeight(.semibold)
+                                Spacer()
+                                if decision.requiresEngine { Text("需引擎验证").foregroundStyle(.secondary) }
+                                else { ActionLabel(action: decision.action) }
+                            }
                             QuietRow(title: "规则", value: decision.ruleName)
-                            QuietRow(title: "代理", value: decision.action == .proxy ? store.proxyName(decision.proxyID) : "不使用代理")
+                            if !decision.requiresEngine {
+                                QuietRow(title: "代理", value: decision.action == .proxy ? store.proxyName(decision.proxyID) : "不使用代理")
+                            }
                             QuietRow(title: "DNS", value: store.dnsName(decision.dnsPolicyID))
                             Text(decision.explanation).foregroundStyle(.secondary).textSelection(.enabled)
                         }

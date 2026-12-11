@@ -8,6 +8,7 @@ public actor EngineHostSupervisor {
     private let root: URL
     private let mihomoURL: URL
     private let coreDNSURL: URL
+    private static let geoDataNames = ["geoip.dat", "geosite.dat"]
     private var mihomo: Process?
     private var coreDNS: Process?
     private var auxiliary: Process?
@@ -93,6 +94,12 @@ public actor EngineHostSupervisor {
             throw EngineRuntimeError.invalidRequest
         }
         let client = LocalControlClient(access: try LocalControlAccess.load(generation: current, root: root))
+        if target.requiresGeoData == true {
+            guard let launchedGenerationID, let launched = generations[launchedGenerationID] else {
+                throw EngineRuntimeError.invalidRequest
+            }
+            try prepareGeoData(for: launched.generation)
+        }
         do {
             try await client.reload(payload)
             try await checkReadiness()
@@ -166,6 +173,7 @@ public actor EngineHostSupervisor {
         runtime.profileID = nil; runtime.generationID = generation.id; runtime.listeners = generation.listeners
         do {
             try restoreFiles(frozen)
+            if generation.requiresGeoData == true { try prepareGeoData(for: generation) }
             try EngineProbe.preflight(listeners: generation.listeners)
             if runtime.versions["mihomo"] != "1.19.34" {
                 try await verifyVersion(url: mihomoURL, arguments: ["-v"], expected: "1.19.34", name: "mihomo")
@@ -334,12 +342,36 @@ public actor EngineHostSupervisor {
         for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
             let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
             guard PrivateRuntimePaths.isPrivateRegularFile(file) else { throw EngineRuntimeError.unsafePath }
+            if Self.geoDataNames.contains(file.lastPathComponent) { continue } // Always supplied by the host.
             size += (attrs[.size] as? NSNumber)?.intValue ?? 0
             guard size <= 4_194_304, files.count < 32 else { throw EngineRuntimeError.invalidRequest }
             files[file.lastPathComponent] = try Data(contentsOf: file)
         }
         guard files[URL(fileURLWithPath: generation.mihomoConfigPath).lastPathComponent] != nil, files[URL(fileURLWithPath: generation.coreDNSConfigPath).lastPathComponent] != nil else { throw EngineRuntimeError.unsafePath }
         return FrozenGeneration(generation: generation, files: files)
+    }
+
+    private func prepareGeoData(for generation: PreparedGeneration) throws {
+        let directory = URL(fileURLWithPath: generation.directoryPath, isDirectory: true)
+        try Self.validateRoot(directory)
+        let sourceDirectory = mihomoURL.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/GeoData", isDirectory: true)
+        for name in Self.geoDataNames {
+            let source = sourceDirectory.appendingPathComponent(name)
+            let destination = directory.appendingPathComponent(name)
+            let metadata = try? source.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+            guard metadata?.isRegularFile == true, metadata?.isSymbolicLink == false,
+                  let size = metadata?.fileSize, (1...32 * 1_024 * 1_024).contains(size) else {
+                throw EngineRuntimeError.geoDataUnavailable
+            }
+            if FileManager.default.fileExists(atPath: destination.path), !PrivateRuntimePaths.isPrivateRegularFile(destination) {
+                throw EngineRuntimeError.unsafePath
+            }
+            let data = try Data(contentsOf: source, options: .mappedIfSafe)
+            guard data.count == size else { throw EngineRuntimeError.geoDataUnavailable }
+            try data.write(to: destination, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+        }
     }
     private func restoreFiles(_ frozen: FrozenGeneration) throws {
         let directory = URL(fileURLWithPath: frozen.generation.directoryPath, isDirectory: true)

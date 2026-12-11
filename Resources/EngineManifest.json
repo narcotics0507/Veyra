@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "purpose": "Explicit local engine supply; never fetch or install at application launch.",
   "supportedPlatform": "darwin-arm64",
+  "geoData": {
+    "repository": "https://github.com/MetaCubeX/meta-rules-dat",
+    "revision": "f4c7558424a9d09d75542f3cb856ef2306a5c9f6",
+    "files": {
+      "geoip.dat": "ac3e7bb90566c300e97c7f24028636391726958ee0d566410d7db27310517f68",
+      "geosite.dat": "95ff63fe192d2254a53bf7791af55cce7bece1008c4a3b236bbea4c4fed11275"
+    }
+  },
   "sourceDistribution": "Pinned corresponding upstream source archives are provided locally in .build/engine-sources, outside the app. Preserve these archives and records with local copies; this preview is not a public source offer or a distribution-compliance certification.",
   "engines": [
     {

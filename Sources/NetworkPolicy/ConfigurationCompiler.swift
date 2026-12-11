@@ -47,6 +47,9 @@ public enum ConfigurationCompiler {
         warnings.append("预览仅绑定 127.0.0.1，端口 \(listeners.mixedPort) / \(listeners.mihomoDNSPort) / \(listeners.coreDNSPort)；不探测端口占用，不启用 TUN、外部控制器或系统代理。")
 
         let active = PolicySyntax.orderedRules(profile.rules)
+        if requiresGeoData(active) {
+            warnings.append("地理规则使用安装包提供的数据库。规则检查的本地模拟不推断数据库匹配结果。")
+        }
         for rule in active {
             if rule.match.kind == .application,
                rule.match.applicationBundlePath.flatMap(PolicySyntax.applicationBundlePath) == nil {
@@ -79,7 +82,9 @@ public enum ConfigurationCompiler {
         systemBinding: SystemRuntimeBinding? = nil,
         preserving previous: (generation: PreparedGeneration, controllerSecret: String)? = nil
     ) async throws -> RuntimeConfigurationMaterial {
-        if systemBinding != nil, listeners.controllerPort != nil {
+        let rules = PolicySyntax.orderedRules(profile.rules)
+        let needsGeoData = requiresGeoData(rules)
+        if systemBinding != nil, listeners.controllerPort != nil || needsGeoData {
             throw RuntimePreparationError.invalidConfiguration
         }
         if let previous {
@@ -151,12 +156,12 @@ public enum ConfigurationCompiler {
             if let previous { return RuntimeControlAccess(port: port, secret: previous.controllerSecret) }
             return RuntimeControlAccess(port: port)
         }
-        let yaml = mihomo(profile: profile, proxies: selectedProxies, rules: PolicySyntax.orderedRules(profile.rules),
+        let yaml = mihomo(profile: profile, proxies: selectedProxies, rules: rules,
                           listeners: listeners, passwords: passwordsByReference, probeName: probeName, control: control,
                           systemBinding: systemBinding)
         return RuntimeConfigurationMaterial(id: id, profileID: profile.id, listeners: listeners,
                                             probeName: probeName, probeValue: probeValue,
-                                            mihomo: yaml, coreDNS: corefile, control: control)
+                                            mihomo: yaml, coreDNS: corefile, control: control, requiresGeoData: needsGeoData)
     }
 
     private static func referencedProxies(profile: NetworkProfile, proxies: [ProxyEndpoint]) -> [ProxyEndpoint] {
@@ -213,7 +218,7 @@ public enum ConfigurationCompiler {
             "port: \(listeners.httpPort ?? 0)", "socks-port: \(listeners.socksPort ?? 0)", "redir-port: 0", "tproxy-port: 0",
             "mode: \"rule\"", "log-level: \"silent\"", "ipv6: true",
             "find-process-mode: " + PolicySyntax.yaml(rules.contains { $0.match.kind == .application } ? "strict" : "off"),
-            "geodata-mode: false", "geo-auto-update: false", "geodata-loader: \"memconservative\"",
+            "geodata-mode: \(requiresGeoData(rules))", "geo-auto-update: false", "geodata-loader: \"memconservative\"",
             "external-ui: \"\"", "external-ui-url: \"\"", "external-ui-name: \"\"",
             "proxy-providers: {}", "rule-providers: {}",
             "sniffer:", "  enable: false",
@@ -223,6 +228,10 @@ public enum ConfigurationCompiler {
             "external-controller-unix: " + PolicySyntax.yaml(systemBinding == nil ? "" : SystemRuntimeBinding.controllerSocketPath),
             "external-controller-pipe: \"\""
         ]
+        if requiresGeoData(rules) {
+            // The host supplies pinned databases. Mihomo must fail locally if it cannot load them.
+            lines += ["geox-url:", "  geoip: \"http://127.0.0.1:0/unavailable\"", "  geosite: \"http://127.0.0.1:0/unavailable\""]
+        }
         if let systemBinding {
             lines.append("interface-name: " + PolicySyntax.yaml(systemBinding.physicalInterface))
             lines += systemBinding.tunnelYAML
@@ -379,6 +388,7 @@ public enum ConfigurationCompiler {
         var parts: [String] = []
         var isIP = false
         switch rule.match.kind {
+        case .mihomo: return MihomoRuleCondition(rule.match.value)!.rule(target: destination)
         case .domain: parts.append("DOMAIN," + PolicySyntax.domain(rule.match.value)!)
         case .domainSuffix: parts.append("DOMAIN-SUFFIX," + PolicySyntax.domain(rule.match.value, suffix: true)!)
         case .domainWildcard: parts.append("DOMAIN-WILDCARD," + PolicySyntax.domainWildcard(rule.match.value)!)
@@ -399,6 +409,10 @@ public enum ConfigurationCompiler {
         // no-resolve belongs to the IP subrule in a logical conjunction.
         if noResolve { parts[0] += ",no-resolve" }
         return "AND,(" + parts.map { "(" + $0 + ")" }.joined(separator: ",") + ")," + destination
+    }
+
+    private static func requiresGeoData(_ rules: [RoutingRule]) -> Bool {
+        rules.contains { $0.match.kind == .mihomo && MihomoRuleCondition($0.match.value)?.requiresGeoData == true }
     }
 
     private static func validateProxyTransport(action: RouteAction, proxyID: UUID?, transport: TrafficProtocol,
@@ -423,7 +437,7 @@ public enum ConfigurationCompiler {
                 .prefix { !$0.contains("*") && !$0.contains("?") }.reversed().joined(separator: ".")
             domain = suffix.isEmpty ? "." : suffix
         case .all: domain = "."
-        case .application, .ipCIDR:
+        case .application, .ipCIDR, .mihomo:
             throw CompilerError.unsupported("规则“\(rule.name)”按应用或目标 IP 选择 DNS，无法无损编译为域名分区。")
         }
         let zones = profile.dnsPolicies.flatMap { policy in

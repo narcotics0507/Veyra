@@ -218,9 +218,13 @@ private struct ValidationCollector {
                 case .domainWildcard: requirement = "域名通配符，例如 *.example.com 或 api?.example.com"
                 case .application: requirement = "应用 bundle identifier（例如 com.apple.Safari），不是进程名或路径"
                 case .ipCIDR: requirement = "合法 IPv4/IPv6 CIDR，例如 10.0.0.0/8 或 2001:db8::/32"
+                case .mihomo: requirement = "受支持的 Mihomo 匹配条件，例如 GEOSITE,cn"
                 case .all: requirement = "空字符串或 *；全部匹配不能附带其他匹配值"
                 }
                 add(item + ".match", "匹配值无效，需要" + requirement + "。")
+            }
+            if rule.match.kind == .mihomo && (rule.match.destinationPort != nil || rule.match.transport != .any || rule.dnsPolicyID != nil) {
+                add(item + ".mihomo", "Mihomo 条件自带端口和协议条件，请在条件中填写。DNS 请在场景 DNS 中设置。")
             }
             if rule.match.kind == .application,
                rule.match.applicationBundlePath.flatMap(PolicySyntax.applicationBundlePath) == nil {

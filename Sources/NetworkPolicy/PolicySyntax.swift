@@ -132,6 +132,8 @@ enum PolicySyntax {
             value = match.applicationBundlePath.flatMap(applicationBundlePath) ?? parsed
         case .ipCIDR:
             guard let parsed = IPNetwork(match.value) else { return nil }; value = parsed.text
+        case .mihomo:
+            guard let condition = MihomoRuleCondition(match.value) else { return nil }; value = condition.text
         case .all:
             guard match.value.isEmpty || match.value == "*" else { return nil }; value = "*"
         }

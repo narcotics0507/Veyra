@@ -235,6 +235,9 @@ def verify_local(root, manifest):
         for notice in source["licenseAndNoticeFiles"]:
             if digest(root / notice["localPath"]) != notice["sha256"]:
                 fail(f"License/notice checksum mismatch: {notice['localPath']}")
+    for name, checksum in manifest["geoData"]["files"].items():
+        if digest(root / ".build/geo-data" / name) != checksum:
+            fail(f"Pinned geo database checksum mismatch: {name}")
     return checks, sources
 
 
@@ -242,6 +245,8 @@ def bundle_prepare(root, app, manifest):
     checks, sources = verify_local(root, manifest)
     resources = directory(app / "Contents/Resources")
     directory(app / "Contents/Helpers")
+    for name in manifest["geoData"]["files"]:
+        shutil.copyfile(root / ".build/geo-data" / name, directory(resources / "GeoData") / name)
     for engine in manifest["engines"]:
         name = engine["id"]
         destination = app / "Contents/Helpers" / name
@@ -339,6 +344,17 @@ def fetch(root, manifest, args):
             fail(f"Source archive differs from locally observed source hash for {name}; stop for review (this is not an upstream authentication checksum)")
         sources["sources"].append(record_sources(root, engine, source_archive))
         print(f"Ready: {destination}\n  pre-sign SHA256 {checks['engines'][name]['preSigningBinarySHA256']}", flush=True)
+    geodata = manifest["geoData"]
+    geo_dir = directory(root / ".build/geo-data")
+    for name, checksum in geodata["files"].items():
+        destination = geo_dir / name
+        if destination.exists() and digest(destination) == checksum:
+            continue
+        base = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/" + geodata["revision"]
+        asset = download(f"{base}/{name}", root / ".build/engine-downloads", name, 32 * 1024 * 1024)
+        if shasum(asset) != checksum:
+            fail(f"Pinned geo database checksum mismatch: {name}")
+        os.replace(asset, destination)
     write_json(root / ".build/engines" / PLATFORM / "Checksums.json", checks)
     write_json(root / ".build/engine-sources/SourceRecords.json", sources)
     write_json(root / "LicenseTexts/EngineSourceNotices.json", sources)

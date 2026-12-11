@@ -142,24 +142,30 @@ public enum ClashMigrationParser {
     }
 
     private static func parseRule(_ text: String, ordinal: Int, lookup: (String) -> ClashMigrationTarget, ambiguous: Set<String>) -> ClashMigrationRule {
-        let pieces = text.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
-        let token = pieces.first ?? ""
+        let token = text.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
+            .first?.trimmingCharacters(in: .whitespaces) ?? ""
+        let native = ["DOMAIN-KEYWORD", "GEOSITE", "GEOIP", "AND", "OR", "NOT"].contains(token)
         let supported = ["DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-WILDCARD", "IP-CIDR", "IP-CIDR6", "DST-PORT", "NETWORK", "MATCH"]
-        let kind = supported.contains(token) ? token : "UNSUPPORTED"
+        let kind = native || supported.contains(token) ? token : "UNSUPPORTED"
         func row(_ match: RuleMatch?, _ target: ClashMigrationTarget = .unresolved, _ targetName: String = "未解析目标", _ issue: ClashMigrationIssue? = nil) -> ClashMigrationRule {
             .init(id: UUID(), ordinal: ordinal, kind: kind, match: match, target: target, targetName: targetName, issue: issue)
         }
         guard kind != "UNSUPPORTED" else { return row(nil, .unresolved, "未支持目标", .unsupportedRule) }
+        guard let pieces = MihomoRuleCondition.fields(text) else { return row(nil, .unresolved, "未解析目标", .invalidRule) }
         let expected = token == "MATCH" ? 2 : 3
-        let isIP = token == "IP-CIDR" || token == "IP-CIDR6"
+        let isIP = token == "IP-CIDR" || token == "IP-CIDR6" || token == "GEOIP"
         guard pieces.count == expected || (isIP && pieces.count == expected + 1 && pieces.last == "no-resolve") else { return row(nil, .unresolved, "未解析目标", .invalidRule) }
         let rawTarget = pieces[expected - 1]
         guard !rawTarget.isEmpty else { return row(nil, .unresolved, "未解析目标", .missingTarget) }
         let target = lookup(rawTarget)
         let display = safeLabel(rawTarget, fallback: "源目标")
         let targetIssue: ClashMigrationIssue? = target == .unresolved ? (ambiguous.contains(rawTarget) ? .ambiguousReference : .missingTarget) : nil
-        var match: RuleMatch
+        let match: RuleMatch
         switch token {
+        case _ where native:
+            let text = pieces.prefix(2).joined(separator: ",") + (pieces.count == 4 ? ",no-resolve" : "")
+            guard let condition = MihomoRuleCondition(text) else { return row(nil, target, display, .invalidRule) }
+            match = .init(kind: .mihomo, value: condition.text)
         case "DOMAIN": match = .init(kind: .domain, value: pieces[1])
         case "DOMAIN-SUFFIX": match = .init(kind: .domainSuffix, value: pieces[1])
         case "DOMAIN-WILDCARD": match = .init(kind: .domainWildcard, value: pieces[1])

@@ -116,6 +116,7 @@ extension MatchKind {
         case .application: "应用"
         case .ipCIDR: "IP 网段"
         case .all: "所有连接"
+        case .mihomo: "Mihomo 条件"
         }
     }
     var icon: String {
@@ -124,6 +125,7 @@ extension MatchKind {
         case .application: "app.dashed"
         case .ipCIDR: "network"
         case .all: "arrow.triangle.branch"
+        case .mihomo: "line.3.horizontal.decrease"
         }
     }
 }

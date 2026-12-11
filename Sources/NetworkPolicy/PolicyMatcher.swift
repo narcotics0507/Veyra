@@ -15,6 +15,10 @@ public enum PolicyMatcher {
                   rule.match.transport == .any || rule.match.transport == request.transport else { continue }
             let matched: Bool
             switch rule.match.kind {
+            case .mihomo:
+                return PolicyDecision(ruleID: rule.id, ruleName: rule.name, action: .block, proxyID: nil, dnsPolicyID: defaultDNS,
+                                      explanation: "这条条件由 Mihomo 判断，本地规则检查无法确认最终走向。",
+                                      requiresEngine: true)
             case .domain:
                 matched = domain != nil && domain == PolicySyntax.domain(rule.match.value)
             case .domainSuffix:

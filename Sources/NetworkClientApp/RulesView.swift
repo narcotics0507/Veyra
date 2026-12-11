@@ -10,7 +10,7 @@ enum RuleTarget: String, CaseIterable, Identifiable {
         case .application: self = .application
         case .domain, .domainSuffix, .domainWildcard: self = .domain
         case .ipCIDR: self = .ip
-        case .all: self = .other
+        case .all, .mihomo: self = .other
         }
     }
 
@@ -31,7 +31,7 @@ enum RuleTarget: String, CaseIterable, Identifiable {
         case .application: "选择微信、浏览器或其他应用，指定它的连接方式。"
         case .domain: "填写网站域名或通配符，例如 *.example.com。"
         case .ip: "填写单个 IP 地址，或用 192.168.0.0、192.168.0.* 等写法添加网段。"
-        case .other: "端口、协议和所有连接的规则在这里设置。"
+        case .other: "在这里设置端口、协议、所有连接或 Mihomo 条件。"
         }
     }
 }

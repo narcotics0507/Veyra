@@ -34,6 +34,7 @@ Veyra 是面向 Apple Silicon Mac 的代理和分流客户端，可以导入订�
 
 - **节点**支持 Clash / Mihomo YAML 的 `proxies`、分享链接及其 Base64 集合。支持 SOCKS5、HTTP、HTTPS、Shadowsocks、VMess、VLESS、Trojan、Hysteria2 和 AnyTLS 的已适配选项，具体以导入预览为准。普通订阅只提取节点，遇到不支持的关键选项会在预览列出原因。
 - **Clash 规则**在「规则 → 导入 Clash 规则」选择 YAML 文件或粘贴内容。审阅规则，选择代理组出口与默认 DNS，再导入新场景。动态代理组和暂不支持的规则需要在预览中处理。
+- 支持 `DOMAIN-KEYWORD`、`GEOSITE`、`GEOIP` 及由受支持条件组成的 `AND`、`OR`、`NOT`。这些条件可以在「规则 → 其他」中查看和编辑，按原顺序交给 Mihomo 执行。系统代理模式使用安装包内附的固定地理数据库。
 - **Veyra 配置备份**可在「设置 → 数据与诊断 → 配置备份」导出和恢复。默认导出移除订阅链接、密码、UUID 等凭据，迁移后需重新提供所用节点或订阅的凭据。
 
 ## 场景、DNS 与 Wi-Fi

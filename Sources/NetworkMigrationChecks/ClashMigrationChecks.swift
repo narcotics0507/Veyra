@@ -28,6 +28,7 @@ struct NetworkMigrationChecks {
     static func main() throws {
         var checks = Assertions()
         try orderAndKinds(&checks)
+        try nativeMihomoRules(&checks)
         try groupsAndReferences(&checks)
         try unresolvedReview(&checks)
         try safeInput(&checks)
@@ -138,11 +139,45 @@ struct NetworkMigrationChecks {
         try checks.check(strict.nodes[0].imported == nil && strict.rules.prefix(3).allSatisfy { $0.issue == .invalidRule }, "typed YAML scalars cannot masquerade as names or rule strings")
     }
 
+    static func nativeMihomoRules(_ checks: inout Assertions) throws {
+        let rules = [
+            "DOMAIN-KEYWORD,example,REJECT",
+            "AND,((DST-PORT,465/587/993/995),(NOT,((GEOSITE,cn)))),REJECT",
+            "GEOSITE,geolocation-!cn,REJECT",
+            "GEOIP,LAN,DIRECT,no-resolve",
+            "GEOIP,CN,DIRECT",
+            "OR,((DOMAIN,local.test),(NETWORK,UDP)),DIRECT",
+            "MATCH,DIRECT"
+        ]
+        let preview = try ClashMigrationParser.preview(text: "rules:\n" + rules.map { "  - '\($0)'" }.joined(separator: "\n"))
+        try checks.check(preview.rules.allSatisfy { $0.issue == nil }, "advanced Clash rule rows are supported")
+        let plan = try build(preview)
+        let compiled = try ConfigurationCompiler.compile(profile: plan.profile, proxies: [])
+        let expected = rules.map { $0.replacingOccurrences(of: "GEOIP,LAN", with: "GEOIP,lan")
+                                     .replacingOccurrences(of: "GEOIP,CN", with: "GEOIP,cn") }
+        let emitted = compiled.mihomo.components(separatedBy: "rules:\n").last ?? ""
+        try checks.check(emitted.components(separatedBy: "\n").prefix(expected.count).map { $0 } == expected.map { "  - \"\($0)\"" },
+                         "native targets, order, nested ranges and no-resolve round trip without flattening")
+        try checks.check(compiled.mihomo.contains("geodata-mode: true"), "geographic rules opt in to the pinned databases")
+        try checks.check(PolicyMatcher.evaluate(request: .init(domain: "test.example"), profile: plan.profile).requiresEngine,
+                         "local simulation does not predict a later match after a native rule")
+        let invalid = try ClashMigrationParser.preview(text: """
+        rules:
+          - 'AND,((GEOSITE,cn),(RULE-SET,external)),DIRECT'
+          - 'NOT,((GEOSITE,cn),(DOMAIN,local.test)),DIRECT'
+          - 'AND,((DST-PORT,0/65536),(GEOSITE,cn)),DIRECT'
+          - 'AND,((DST-PORT,443),(GEOSITE,cn),DIRECT'
+          - 'GEOSITE,cn,DIRECT,no-resolve'
+        """)
+        try checks.check(invalid.rules.allSatisfy { $0.issue == .invalidRule }, "malformed, out-of-range and provider operands cannot reach the compiler")
+    }
+
     static func unresolvedReview(_ checks: inout Assertions) throws {
-        let unsupported = ["GEOIP,CN,DIRECT", "GEOSITE,private-site,DIRECT", "RULE-SET,provider,DIRECT", "PROCESS-NAME,private-app,DIRECT", "AND,((NETWORK,TCP),(DST-PORT,443)),DIRECT", "NOT,((DOMAIN,private.example.invalid)),REJECT"]
+        let unsupported = ["RULE-SET,provider,DIRECT", "PROCESS-NAME,private-app,DIRECT", "SRC-IP-CIDR,10.0.0.0/8,DIRECT",
+                           "IN-PORT,7890,DIRECT", "PROCESS-PATH,/private/app,DIRECT", "DOMAIN-REGEX,private,DIRECT"]
         let text = "rules:\n" + (unsupported + ["DOMAIN,kept.example.invalid,DIRECT"]).map { "  - '\($0)'" }.joined(separator: "\n")
         let preview = try ClashMigrationParser.preview(text: text)
-        try checks.check(preview.rules.count == unsupported.count + 1 && preview.unsupportedRuleCount == unsupported.count, "unsupported negatives/logical/provider rows preserved")
+        try checks.check(preview.rules.count == unsupported.count + 1 && preview.unsupportedRuleCount == unsupported.count, "unsupported process/provider/regex rows preserved")
         var review = approvedReview()
         review.acknowledgeDefaultBlock = true
         try checks.rejects("unresolved rules block migration") { _ = try build(preview, review) }

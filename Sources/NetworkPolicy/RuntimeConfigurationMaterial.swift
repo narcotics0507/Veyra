@@ -58,9 +58,10 @@ public struct RuntimeConfigurationMaterial: Sendable, CustomStringConvertible, C
     private let mihomo: String
     private let coreDNS: String
     private let control: RuntimeControlAccess?
+    private let requiresGeoData: Bool
 
     init(id: UUID, profileID: UUID, listeners: EngineListenSettings, probeName: String,
-         probeValue: String, mihomo: String, coreDNS: String, control: RuntimeControlAccess? = nil) {
+         probeValue: String, mihomo: String, coreDNS: String, control: RuntimeControlAccess? = nil, requiresGeoData: Bool = false) {
         self.id = id
         self.profileID = profileID
         self.listeners = listeners
@@ -69,6 +70,7 @@ public struct RuntimeConfigurationMaterial: Sendable, CustomStringConvertible, C
         self.mihomo = mihomo
         self.coreDNS = coreDNS
         self.control = control
+        self.requiresGeoData = requiresGeoData
     }
 
     public var description: String { "RuntimeConfigurationMaterial(<private>)" }
@@ -117,7 +119,8 @@ public struct RuntimeConfigurationMaterial: Sendable, CustomStringConvertible, C
             mihomoConfigPath: directory.appendingPathComponent("mihomo.yaml").path,
             coreDNSConfigPath: directory.appendingPathComponent("Corefile").path,
             listeners: listeners, probeName: probeName, probeValue: probeValue,
-            controlAccessPath: control == nil ? nil : directory.appendingPathComponent("control.json").path
+            controlAccessPath: control == nil ? nil : directory.appendingPathComponent("control.json").path,
+            requiresGeoData: requiresGeoData ? true : nil
         )
         completed = true
         return prepared
